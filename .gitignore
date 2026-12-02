@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+**/reel/
+**/out/
+**/snap/
+*.part.mp4

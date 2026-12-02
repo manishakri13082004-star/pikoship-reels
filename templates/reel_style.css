@@ -1,0 +1,101 @@
+@font-face { font-family: "Oswald"; font-weight: 700; src: url("assets/fonts/oswald-latin-700-normal.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Oswald"; font-weight: 600; src: url("assets/fonts/oswald-latin-600-normal.woff2") format("woff2"); font-display: block; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: #0d0905; }
+#root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #0d0905; font-family: "Oswald", sans-serif; font-weight: 700; }
+.scene { position: absolute; inset: 0; opacity: 0; overflow: hidden; }
+.cam { position: absolute; inset: 0; }
+.bg { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+.pw { position: absolute; filter: drop-shadow(0 26px 30px rgba(0,0,0,.5)) drop-shadow(0 5px 7px rgba(0,0,0,.35)); }
+.pw img, .pw svg { display: block; width: 100%; height: auto; }
+
+/* titles: Oswald, cream line 1, gradient line 2 */
+#titles { position: absolute; inset: 0; z-index: 85; pointer-events: none; }
+.title { position: absolute; left: 80px; top: 250px; opacity: 0; }
+.l1 { font-weight: 600; letter-spacing: .02em; line-height: 1.0; color: #FFF3DD; white-space: nowrap;
+      text-shadow: 0 0 16px rgba(255,220,170,.45), 0 3px 6px rgba(0,0,0,.6); }
+.l2-mask { overflow: hidden; padding: 2px 40px 12px 0; margin-right: -40px; }
+.l2 { font-weight: 700; letter-spacing: .02em; line-height: 1.04; white-space: nowrap; color: transparent; -webkit-background-clip: text; background-clip: text; opacity: 0; }
+.g-gold   { filter: drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 18px rgba(255,182,39,.5)); }  .g-gold .l2   { background-image: linear-gradient(180deg,#FFE9A8 10%,#FFB627 90%); }
+.g-pink   { filter: drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 18px rgba(255,77,106,.5)); }  .g-pink .l2   { background-image: linear-gradient(180deg,#FFB3BE 10%,#FF4D6A 90%); }
+.g-peach  { filter: drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 18px rgba(255,138,61,.5)); }  .g-peach .l2  { background-image: linear-gradient(180deg,#FFD1A6 10%,#FF8A3D 90%); }
+.g-cyan   { filter: drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 18px rgba(56,225,242,.45)); } .g-cyan .l2   { background-image: linear-gradient(180deg,#D8FCFF 10%,#38E1F2 90%); }
+.g-lime   { filter: drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 18px rgba(142,224,58,.45)); } .g-lime .l2   { background-image: linear-gradient(180deg,#EEFFB8 10%,#8EE03A 90%); }
+
+/* veg / non-veg marks (generic food marks), labels */
+.stamp { position: absolute; width: 300px; display: flex; flex-direction: column; align-items: center; gap: 14px;
+         filter: drop-shadow(0 20px 24px rgba(0,0,0,.5)); }
+.slabel { font-size: 50px; color: #fff; padding: 2px 26px; border-radius: 14px; white-space: nowrap; box-shadow: inset 0 2px 0 rgba(255,255,255,.3); }
+.mark { position: absolute; overflow: visible; filter: drop-shadow(0 6px 8px rgba(0,0,0,.45)); }
+.coinnum { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: 96px; color: #2a2f38;
+           text-shadow: 0 2px 0 rgba(255,255,255,.6); }
+.logo { position: absolute; width: 440px; height: 440px; border-radius: 50%; overflow: hidden; border: 12px solid #FFD23F;
+        box-shadow: 0 0 60px rgba(255,210,63,.45), 0 26px 40px rgba(0,0,0,.55); }
+.logo img { width: 100%; height: 100%; display: block; }
+.subbtn { position: absolute; width: 500px; height: 130px; border-radius: 26px; background: linear-gradient(#ff3b3b,#c4121f);
+          color: #fff; font-size: 74px; text-align: center; line-height: 130px; letter-spacing: .04em;
+          box-shadow: 0 22px 34px rgba(0,0,0,.55), inset 0 3px 0 rgba(255,255,255,.35); }
+.subbtn span { position: absolute; left: 0; right: 0; top: 0; }
+.subbtn .off { opacity: 0; }
+.tag { position: absolute; width: 680px; height: 230px; background: linear-gradient(#f7ecd2,#e7d3a8); border-radius: 18px 60px 60px 18px;
+       box-shadow: 0 20px 30px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.6); padding: 26px 40px 0 120px; color: #2a1d12; }
+.hole { position: absolute; left: 40px; top: 95px; width: 40px; height: 40px; border-radius: 50%; background: #c19a4c; box-shadow: inset 0 3px 4px rgba(0,0,0,.45); }
+.tlab { font-size: 34px; letter-spacing: .08em; color: #8a2b1e; }
+.tsci { font: italic 700 66px "DejaVu Serif", Georgia, serif; line-height: 1.15; }
+.tsci2 { font: italic 400 50px "DejaVu Serif", Georgia, serif; color: #5b4632; }
+.name { position: absolute; text-align: center; font-size: 56px; letter-spacing: .05em; color: #2a1c10; background: linear-gradient(#f5e3b8,#d9b46a);
+        border-radius: 14px; padding: 8px 0; box-shadow: 0 14px 22px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.6); }
+.nm { font-size: 58px; }
+.step { font-size: 54px; }
+.card { position: absolute; width: 680px; padding: 28px 34px 26px; background: #F6EEDC; color: #2a1d12; opacity: 0;
+        font-family: "DejaVu Serif", Georgia, serif; box-shadow: 0 24px 40px rgba(0,0,0,.5); border-radius: 4px; }
+.card .src { font-size: 30px; letter-spacing: .06em; color: #8a2b1e; font-weight: bold; }
+.card .hl { font-size: 44px; line-height: 1.15; margin-top: 10px; font-weight: bold; }
+.card .by { font-size: 30px; margin-top: 10px; color: #6b5a48; font-weight: normal; }
+.pin { position: absolute; left: 318px; top: -20px; width: 42px; height: 42px; border-radius: 50%;
+       background: radial-gradient(circle at 35% 35%, #ff8a8a, #d0182b 55%, #7a0613); box-shadow: 0 8px 10px rgba(0,0,0,.45); }
+.lens { position: absolute; filter: drop-shadow(0 26px 30px rgba(0,0,0,.55)); }
+.lens svg { display: block; }
+.qmark { position: absolute; width: 140px; text-align: center; font-size: 240px; line-height: 1; color: #FFD23F; opacity: 0;
+         text-shadow: 0 6px 0 #8a2b1e, 0 16px 26px rgba(0,0,0,.55); }
+.specks { position: absolute; width: 300px; height: 300px; opacity: 0; }
+.specks i { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #6b4a22; box-shadow: 0 0 0 3px rgba(255,240,200,.6); }
+.divider { position: absolute; width: 8px; background: #FFD23F; border-radius: 4px; box-shadow: 0 0 14px rgba(255,210,63,.6); }
+.neq { position: absolute; width: 104px; height: 104px; border-radius: 50%; background: #0b1424; border: 6px solid #FFD23F; color: #FFD23F;
+       font-size: 84px; line-height: 88px; text-align: center; font-family: "DejaVu Sans", sans-serif; font-weight: bold; }
+.water { position: absolute; width: 70px; border-radius: 35px; background: linear-gradient(90deg, rgba(120,200,255,.55), rgba(200,240,255,.9), rgba(120,200,255,.55));
+         box-shadow: 0 0 20px rgba(140,210,255,.7); transform-origin: 50% 0; transform: scaleY(0); }
+.flame { position: absolute; opacity: 0; filter: drop-shadow(0 0 18px rgba(255,140,40,.8)); transform-origin: 50% 100%; }
+#vig { position: absolute; inset: 0; z-index: 70; pointer-events: none;
+       background: linear-gradient(180deg, rgba(20,10,0,.80) 0%, rgba(20,10,0,.55) 18%, rgba(0,0,0,0) 34%),
+                   radial-gradient(ellipse at 50% 58%, rgba(0,0,0,0) 60%, rgba(0,0,0,.40) 100%); }
+#overlay { position: absolute; inset: 0; z-index: 90; pointer-events: none; }
+.grain { position: absolute; inset: 0; background: url("assets/img/grain.png"); opacity: .06; mix-blend-mode: overlay; }
+
+/* ---- v21 egg reel additions ---- */
+.over { position: absolute; inset: 0; pointer-events: none; }
+.badge { position: absolute; width: 300px; height: 300px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #ff6b6b, #d0182b 60%, #8a0a16);
+         border: 10px solid #FFF3DD; box-shadow: 0 26px 36px rgba(0,0,0,.55); color: #FFF3DD; text-align: center; }
+.badge .n { font-size: 170px; line-height: 190px; margin-top: 10px; }
+.badge .t { font-size: 58px; line-height: 40px; letter-spacing: .08em; }
+.pill { position: absolute; text-align: center; font-size: 52px; letter-spacing: .04em; color: #fff; border-radius: 16px; padding: 8px 0;
+        box-shadow: 0 14px 22px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.35); white-space: nowrap; }
+.p-blue { background: linear-gradient(#5cc4f5,#1d86c8); } .p-amber { background: linear-gradient(#ffd25a,#e59a12); color: #3a2405; }
+.p-red { background: linear-gradient(#ff5a5a,#c4121f); } .p-green { background: linear-gradient(#3cc35a,#1f8a35); }
+.p-cream { background: linear-gradient(#f5e3b8,#d9b46a); color: #2a1c10; }
+.unf { position: absolute; font-size: 78px; letter-spacing: .05em; color: #d0182b; border: 10px solid #d0182b; border-radius: 18px; padding: 4px 30px;
+       background: rgba(255,248,235,.92); transform: rotate(-7deg); box-shadow: 0 18px 26px rgba(0,0,0,.45); white-space: nowrap; }
+.week { position: absolute; width: 840px; height: 330px; background: #F6EEDC; border-radius: 22px; box-shadow: 0 24px 40px rgba(0,0,0,.5); color: #2a1d12; }
+.week .hd { position: absolute; left: 0; right: 0; top: 16px; text-align: center; font-size: 46px; letter-spacing: .06em; color: #8a2b1e; }
+.week .cell { position: absolute; top: 86px; width: 104px; height: 150px; border-radius: 14px; background: #eadcbc; box-shadow: inset 0 3px 6px rgba(0,0,0,.18); }
+.week .dn { position: absolute; left: 0; right: 0; top: 4px; text-align: center; font-size: 30px; color: #6b5a48; }
+.week .ft { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 36px; color: #2a1d12; }
+.wegg { position: absolute; left: 22px; top: 44px; width: 60px; opacity: 0; filter: drop-shadow(0 6px 6px rgba(0,0,0,.35)); }
+.waf { position: absolute; }
+.waf i { position: absolute; width: 36px; height: 36px; border-radius: 8px; background: rgba(255,255,255,.25); }
+.cmt { position: absolute; display: flex; align-items: center; gap: 22px; padding: 16px 40px; border-radius: 26px; background: #ffffff; color: #1a1a1a;
+       font-size: 66px; box-shadow: 0 22px 34px rgba(0,0,0,.5); white-space: nowrap; }
+.waf i { opacity: 0; }
+.waf i.ww { background: linear-gradient(#8fd8ff,#2f9be0); }
+.waf i.wp { background: linear-gradient(#ffe27a,#f0a214); }
+.waf { filter: drop-shadow(0 18px 24px rgba(0,0,0,.45)); }
