@@ -1,0 +1,22 @@
+{
+  "duration": 11.0, "images_dir": "img", "out": "out/silent.mp4", "grade": "warm",
+  "shots": [
+    {"t0": 0.0, "img": "floor.jpg", "cam": [1.0, 540, 1000, 1.06, 560, 1040],
+     "fx": [
+       {"type": "flipbook", "frames": ["mouse_run1.jpg", "mouse_run2.jpg"], "fps": 14, "pos": [-120, 1470], "height": 120,
+        "motion": {"type": "run", "to": [1400, 0], "dur": 3.0, "bob": 8, "blur": 2}},
+       {"type": "flipbook", "frames": ["cat_run1.jpg", "cat_run2.jpg", "cat_run3.jpg", "cat_run4.jpg"], "fps": 10,
+        "pos": [-560, 1500], "height": 330, "motion": {"type": "run", "to": [1600, -10], "dur": 3.3, "t0": 0.4, "bob": 22}}
+     ]},
+    {"t0": 4.0, "clip": "test_clip.mp4", "fit": "blurfill", "crop": [0, 0, 1180, 670], "in": {"type": "whip", "dir": "right"},
+     "cam": [1.0, 540, 960, 1.06, 540, 960]},
+    {"t0": 7.6, "clip": "test_clip.mp4", "focus": [0.5, 0.5], "clip_start": 0.4, "speed": 0.5, "end": "hold",
+     "in": {"type": "zoom", "focus": [540, 960], "amount": 2.4}, "cam": [1.0, 540, 960, 1.12, 540, 900]}
+  ],
+  "captions": [
+    {"t": 0.0, "l1": "FLIPBOOK", "l2": "BILLI DAUDI", "color": "gold"},
+    {"t": 4.0, "l1": "VIDEO CLIP", "l2": "BLUR FILL", "color": "cyan"},
+    {"t": 7.6, "l1": "CLIP", "l2": "SLOW MOTION", "color": "red"}
+  ],
+  "sfx": [{"t": 3.9, "name": "whoosh_soft", "gain": 0.3}, {"t": 7.45, "name": "swoosh_light", "gain": 0.3}]
+}

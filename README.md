@@ -24,3 +24,10 @@ Props style based on the mm-reels skill by Grow With AST; asset licences in [`as
 explainer style: script formula, image prompts, and a renderer with zoom-through, whip, wipe, flash and dissolve
 transitions, animated counters and badges, and two-line colour-coded captions. Start with its
 [SKILL.md](viral-explainer-skill/SKILL.md).
+
+
+## AI-clip explainer skill
+
+[`ai-clip-explainer-skill/`](ai-clip-explainer-skill) teaches an AI to make explainers from AI video clips
+(Hailo/Hailuo, Kling, Veo) plus code-animated stills, in two measured formats: a 28-second analogy Short and a
+2-minute news myth-buster. It uses the engine in `viral-explainer-skill/`.
