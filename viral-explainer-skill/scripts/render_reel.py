@@ -1,7 +1,8 @@
 """Render a vertical 1080x1920 story-explainer reel from a JSON plan (see references/plan-format.md).
 Still images get motion (camera moves + in-place effects), shots are joined by hard cuts or by built-in transitions
 (zoom-through, whip, flash, wipe, dissolve), numbers become animated objects (counter, badges, tag) and captions are
-the two-line colour-coded style. Output is a silent MP4; add sound with mix_audio.py.
+the two-line colour-coded style. A shot can also be a video clip ("clip": "x.mp4", e.g. from an image-to-video AI).
+Output is a silent MP4; add sound with mix_audio.py.
 
     python render_reel.py plan.json                    full render (uses 2 parallel jobs)
     python render_reel.py plan.json --stills 1.0,4.2   JPEG stills into <plan dir>/stills/ for checking
@@ -32,6 +33,68 @@ def load(name):
         s = max(W / im.shape[1], H / im.shape[0]); im = cv2.resize(im, (round(im.shape[1] * s), round(im.shape[0] * s)), interpolation=cv2.INTER_LANCZOS4)
         y0 = (im.shape[0] - H) // 2; x0 = (im.shape[1] - W) // 2; im = im[y0:y0 + H, x0:x0 + W]
     return im
+
+
+# ---------------------------------------------------------------- video clips (e.g. from an image-to-video AI)
+CLIPS = BASE / '.clipcache'
+BASE_ONLY = {'fire', 'glow', 'pour', 'fade_bright', 'cutout', 'drop_in'}   # need a fixed image, not a moving clip
+
+
+def clip_key(sh):
+    import hashlib
+    k = json.dumps([sh['clip'], sh.get('fit', 'cover'), sh.get('focus', [0.5, 0.5]), sh.get('crop')], sort_keys=True)
+    return Path(sh['clip']).stem + '_' + hashlib.md5(k.encode()).hexdigest()[:8]
+
+
+def prep_clip(sh):
+    """decode a clip once into 9:16 JPEG frames at the reel's fps (cover crop around focus, or blurfill for a
+    landscape clip: the whole clip across the width over a blurred, darkened copy)"""
+    d = CLIPS / clip_key(sh); done = d / 'done.json'
+    if done.exists(): return json.loads(done.read_text())
+    src = IMG / sh['clip']
+    if not src.exists(): raise SystemExit(f'missing clip {src}')
+    d.mkdir(parents=True, exist_ok=True)
+    pr = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+                         '-of', 'csv=p=0', str(src)], capture_output=True, text=True, check=True).stdout.strip().split(',')
+    w, h = int(pr[0]), int(pr[1]); pre = f'fps={FPS}'
+    if sh.get('crop'):                                   # [x0, y0, x1, y1] in clip pixels, e.g. to cut off a watermark
+        x0, y0, x1, y1 = sh['crop']; pre += f',crop={x1 - x0}:{y1 - y0}:{x0}:{y0}'; w, h = x1 - x0, y1 - y0
+    fx, fy = sh.get('focus', [0.5, 0.5]); s = max(W / w, H / h); sw, shh = math.ceil(w * s / 2) * 2, math.ceil(h * s / 2) * 2
+    cx = int(min(max(fx * sw - W / 2, 0), sw - W)); cy = int(min(max(fy * shh - H / 2, 0), shh - H))
+    cover = f'scale={sw}:{shh}:flags=lanczos,crop={W}:{H}:{cx}:{cy}'
+    if sh.get('fit', 'cover') == 'blurfill':
+        fh = round(h * W / w / 2) * 2; yy = int(min(max(fy * H - fh / 2, 0), H - fh)) if fh < H else 0
+        fc = (f'[0:v]{pre},split[a][b];[a]{cover},boxblur=36:2,eq=brightness=-0.10:saturation=0.85[bg];'
+              f'[b]scale={W}:{fh}:flags=lanczos[fg];[bg][fg]overlay=0:{yy}')
+        cmd = ['ffmpeg', '-v', 'error', '-y', '-i', str(src), '-filter_complex', fc, '-q:v', '2', str(d / 'f_%05d.jpg')]
+    else:
+        cmd = ['ffmpeg', '-v', 'error', '-y', '-i', str(src), '-vf', f'{pre},{cover}', '-q:v', '2', str(d / 'f_%05d.jpg')]
+    subprocess.run(cmd, check=True)
+    n = len(list(d.glob('f_*.jpg'))); meta = {'n': n, 'dir': str(d)}; done.write_text(json.dumps(meta)); return meta
+
+
+FRAMECACHE = {}
+
+
+def clip_read(d, i):
+    key = (d, i)
+    if key not in FRAMECACHE:
+        if len(FRAMECACHE) > 6: FRAMECACHE.pop(next(iter(FRAMECACHE)))
+        FRAMECACHE[key] = cv2.imread(f'{d}/f_{i + 1:05d}.jpg')
+    return FRAMECACHE[key]
+
+
+def clip_frame(sh, lt):
+    """frame of a clip shot at local time lt: clip_start, speed (0.5 = slow motion, frames blended), end = hold|loop|pingpong"""
+    meta = prep_clip(sh); n = meta['n']; f = (sh.get('clip_start', 0.0) + max(lt, 0.0) * sh.get('speed', 1.0)) * FPS
+    i0 = int(math.floor(f)); w = f - i0; mode = sh.get('end', 'hold')
+    def idx(i):
+        if mode == 'loop': return i % n
+        if mode == 'pingpong' and n > 1: p = 2 * n - 2; i %= p; return i if i < n else p - i
+        return min(max(i, 0), n - 1)
+    a = clip_read(meta['dir'], idx(i0))
+    if w < 0.08 or idx(i0 + 1) == idx(i0): return a
+    return cv2.addWeighted(a, 1 - w, clip_read(meta['dir'], idx(i0 + 1)), w, 0)
 
 
 # ---------------------------------------------------------------- grade, dust
@@ -163,7 +226,14 @@ CACHE = {}
 def shot_state(si):
     if si not in CACHE:
         if len(CACHE) > 3: CACHE.pop(next(iter(CACHE)))
-        base = load(SHOTS[si]['img']); CACHE[si] = R.build_fx(base, SHOTS[si].get('fx'), IMG)
+        sh = SHOTS[si]
+        if 'clip' in sh:
+            bad = [f['type'] for f in sh.get('fx') or [] if f['type'] in BASE_ONLY]
+            if bad: raise SystemExit(f"shot at {sh['t0']}s: {bad} need a still image, not a clip")
+            base = clip_frame(sh, 0.0)
+        else:
+            base = load(sh['img'])
+        CACHE[si] = R.build_fx(base, sh.get('fx'), IMG)
     return CACHE[si]
 
 
@@ -174,6 +244,7 @@ def cam_xy(s, fx, fy):
 def shot_frame(si, lt):
     sh = SHOTS[si]; plate, warps, posts, sprites, posts2, _ = shot_state(si)
     lt_c = max(lt, 0.0)
+    if 'clip' in sh: plate = clip_frame(sh, lt_c)
     if warps:
         dx = np.zeros((H, W), np.float32); dy = np.zeros((H, W), np.float32)
         for w_ in warps:
@@ -331,6 +402,8 @@ def render(times, out_path):
 
 
 if __name__ == '__main__':
+    for sh in SHOTS:
+        if 'clip' in sh: prep_clip(sh)
     if args.stills:
         (BASE / 'stills').mkdir(exist_ok=True)
         for t in [float(v) for v in args.stills.split(',')]:

@@ -87,7 +87,16 @@ an agent that can run code (Claude Code, Claude with code execution, a terminal)
 The renderer animates *stills*: camera moves, smoke and steam, flicker, breathing, sway, flowing cells, pouring,
 **cut-out animation** (an animal or prop is cut out of the image and climbs, bounces, sways, slides in or drops,
 with the hole behind it filled from the same image — fx `cutout` / `sprite`), counters and transitions.
-`examples/cutout-demo.plan.json` shows every cut-out move in one 26-second demo. It cannot make a bird flap across the sky or a bottle melt into soil. For
-those shots either (a) use an image-to-video model if the user has one and drop the clip in as a pre-rendered image
-sequence, or (b) rewrite the shot so the motion is something the effects can do (a dissolve for a transformation, a
-zoom-through for "going inside"). Tell the user which shots were simplified.
+`examples/cutout-demo.plan.json` shows every cut-out move in one 26-second demo.
+
+A cut-out has one pose, so on its own it glides. When a character must **really run, walk or flap** (a cat chasing
+a mouse), use one of these, and plan it at the image-prompt step:
+1. **Flipbook** — ask for 2–6 pose images of the same character on a plain background (templates I and J in
+   `references/image-prompts.md`) and use fx `flipbook` with motion `run`: the poses switch while it runs, with a
+   shadow and dust. `examples/run-and-clip.plan.json` shows a chase.
+2. **Video clip** — if the user has an image-to-video AI (Hailo/Hailuo, Kling, Veo…), give a clip prompt (template K)
+   and use a `"clip"` shot; camera moves, transitions and captions still apply. This looks the most real.
+
+Even a clip cannot be made from a single still for things like a bottle melting into soil unless the user has an
+image-to-video model. Otherwise rewrite the shot so the motion is something the effects can do (a dissolve for a
+transformation, a zoom-through for "going inside"). Tell the user which shots were simplified.

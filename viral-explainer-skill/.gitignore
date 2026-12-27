@@ -5,3 +5,4 @@ out/
 stills/
 *.mp4
 *.wav
+.clipcache/

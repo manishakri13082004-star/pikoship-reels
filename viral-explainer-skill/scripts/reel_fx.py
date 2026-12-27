@@ -259,6 +259,141 @@ class Sprite:
         al = out[..., 3:4].astype(np.float32) / 255; F[:] = F * (1 - al) + out[..., :3].astype(np.float32) * al
 
 
+def cut_plain_any(img):
+    """an object on a plain studio background (any image size) or an RGBA PNG -> (RGBA crop, alpha area).
+    The background is a smooth surface fitted to the image border; GrabCut does the edge."""
+    if img.ndim == 3 and img.shape[2] == 4:
+        a = img[..., 3]
+    else:
+        bgr = img[..., :3]; h, w = bgr.shape[:2]; sc = 640 / max(h, w)
+        sm = cv2.resize(bgr, None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA); sh, sw = sm.shape[:2]
+        lab = cv2.cvtColor(sm, cv2.COLOR_BGR2LAB).astype(np.float32)
+        b = 10; edge = np.zeros((sh, sw), bool); edge[:b] = edge[-b:] = True; edge[:, :b] = edge[:, -b:] = True
+        gy, gx = np.mgrid[0:sh, 0:sw].astype(np.float32); gx /= sw; gy /= sh
+        G = np.stack([np.ones_like(gx), gx, gy, gx * gx, gy * gy, gx * gy], -1); A = G[edge]; bg = np.zeros_like(lab)
+        for c in range(3):
+            coef, *_ = np.linalg.lstsq(A, lab[..., c][edge], rcond=None); bg[..., c] = G @ coef
+        d = np.sqrt((((lab - bg) * np.array([0.55, 1.6, 1.6], np.float32)) ** 2).sum(-1))
+        d8 = np.clip(d * 3, 0, 255).astype(np.uint8); thr, _ = cv2.threshold(d8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        thr = max(thr / 3, 9.0)
+        m = np.full((sh, sw), cv2.GC_PR_BGD, np.uint8); m[d > thr * 0.75] = cv2.GC_PR_FGD
+        m[cv2.erode((d > thr * 1.5).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0] = cv2.GC_FGD; m[edge] = cv2.GC_BGD
+        cv2.grabCut(sm, m, None, np.zeros((1, 65)), np.zeros((1, 65)), 5, cv2.GC_INIT_WITH_MASK)
+        fg = np.isin(m, (cv2.GC_FGD, cv2.GC_PR_FGD)).astype(np.uint8)
+        fg = cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        k, cc, st, _ = cv2.connectedComponentsWithStats(fg)
+        if k > 1:
+            big = st[1:, cv2.CC_STAT_AREA].max(); keep = [i + 1 for i in range(k - 1) if st[i + 1, cv2.CC_STAT_AREA] >= 0.06 * big]
+            fg = np.isin(cc, keep).astype(np.uint8)
+        ff = np.pad(fg.copy(), 1); cv2.floodFill(ff, None, (0, 0), 2); fg[ff[1:-1, 1:-1] == 0] = 1
+        a = cv2.resize(cv2.GaussianBlur(fg.astype(np.float32), (0, 0), 0.8), (w, h), interpolation=cv2.INTER_LINEAR)
+        a = np.clip((a - 0.5) * 2.2 + 0.5, 0, 1); a = (cv2.GaussianBlur(a, (0, 0), 1.0) * 255).astype(np.uint8)
+        img = np.dstack([bgr, a])
+    img = _defringe(img)
+    a = img[..., 3]; ys, xs = np.where(a > 60)
+    if len(ys) == 0: raise SystemExit('flipbook: no object found in a frame (use a plain background)')
+    y0, y1, x0, x1 = max(0, ys.min() - 4), ys.max() + 5, max(0, xs.min() - 4), xs.max() + 5
+    return img[y0:y1, x0:x1].copy(), float((a > 127).sum())
+
+
+def _defringe(rgba):
+    """remove the light/dark halo of the old background: edge pixels take the colour of the object just inside,
+    and the alpha is pulled in by about a pixel"""
+    a = rgba[..., 3].astype(np.float32) / 255; hard = (a > 0.92).astype(np.float32)
+    hard = cv2.erode(hard, np.ones((3, 3), np.uint8)); col = rgba[..., :3].astype(np.float32); out = col.copy()
+    for sg in (2.0, 5.0):
+        num = cv2.GaussianBlur(col * hard[..., None], (0, 0), sg); den = cv2.GaussianBlur(hard, (0, 0), sg)[..., None]
+        fill = num / np.maximum(den, 1e-4); edge = (a < 0.92) & (den[..., 0] > 0.02) & (out.sum(-1) == col.sum(-1))
+        out[edge] = fill[edge]
+    a2 = np.clip((a - 0.18) / 0.82, 0, 1)
+    return np.dstack([np.clip(out, 0, 255).astype(np.uint8), (a2 * 255).astype(np.uint8)])
+
+
+def _match_lab(rgba, ref_stats):
+    m = rgba[..., 3] > 160
+    if m.sum() < 50: return rgba
+    lab = cv2.cvtColor(rgba[..., :3], cv2.COLOR_BGR2LAB).astype(np.float32); mu = lab[m].mean(0); sd = lab[m].std(0) + 1e-3
+    rmu, rsd = ref_stats; lab = (lab - mu) * np.clip(rsd / sd, 0.7, 1.4) + rmu
+    out = rgba.copy(); out[..., :3] = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR); return out
+
+
+def _soft_disc(r, color, sigma=0.45):
+    s = int(r * 2.6) | 1; c = s // 2; yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
+    a = np.exp(-(((xx - c) ** 2 + (yy - c) ** 2) / (2 * (sigma * r) ** 2))); img = np.zeros((s, s, 4), np.float32)
+    img[..., :3] = color; img[..., 3] = a; return img
+
+
+class Flipbook:
+    """a run cycle (or any pose cycle) from 1..n pose images: each pose is cut from its plain background, scaled to
+    one size, colour-matched to the first pose, anchored at its feet, and the poses are switched at `fps` while the
+    motion moves it. Adds a ground shadow and dust puffs behind the feet."""
+    def __init__(s, imgs, fps, pos, height, mot, flip=False, pingpong=False, match=True, shadow=0.35, dust=True,
+                 dust_color=(150, 170, 190), t0=0.0, cycle_when_still=False):
+        cuts = [cut_plain_any(im) for im in imgs]
+        hs = [c.shape[0] for c, _ in cuts]; areas = [ar for _, ar in cuts]; gs = height / float(np.median(hs)); ma = float(np.median(areas))
+        ref = None; s.frames = []
+        for c, ar in cuts:
+            k = gs * float(np.clip(math.sqrt(ma / max(ar, 1)), 0.85, 1.18))
+            c = cv2.resize(c, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+            if flip: c = c[:, ::-1].copy()
+            if match:
+                if ref is None:
+                    mm = c[..., 3] > 160; lab = cv2.cvtColor(c[..., :3], cv2.COLOR_BGR2LAB).astype(np.float32)
+                    ref = (lab[mm].mean(0), lab[mm].std(0) + 1e-3)
+                else: c = _match_lab(c, ref)
+            al = c[..., 3].astype(np.float32) / 255; cols = al.sum(0); ax = float((cols * np.arange(len(cols))).sum() / max(cols.sum(), 1))
+            rows = np.where(al.max(1) > 0.5)[0]; ay = float(rows.max()) if len(rows) else c.shape[0] - 1
+            s.frames.append((c.astype(np.float32), ax, ay))
+        s.n = len(s.frames); s.fps, s.pos, s.m, s.pp, s.t0 = fps, pos, mot, pingpong, t0
+        s.shadow, s.dust, s.always = shadow, dust, cycle_when_still
+        s.w = float(np.median([f[0].shape[1] for f in s.frames])); s.h = height
+        s.sh_img = _soft_disc(60, (0, 0, 0), 0.5); s.puff = _soft_disc(40, dust_color, 0.42)
+
+    def _idx(s, lt):
+        if s.n == 1: return 0
+        moving = getattr(s.m, 'moving', None)
+        if moving is not None and not moving(lt) and not s.always: return 0
+        i = int(max(lt, 0) * s.fps)
+        if s.pp and s.n > 2: p = 2 * s.n - 2; i %= p; return i if i < s.n else p - i
+        return i % s.n
+
+    def _paste(s, F, img, x0, y0):
+        h, w = img.shape[:2]; X0, Y0 = max(0, int(x0)), max(0, int(y0)); X1, Y1 = min(W, int(x0) + w), min(H, int(y0) + h)
+        if X1 <= X0 or Y1 <= Y0: return
+        sub = img[Y0 - int(y0):Y1 - int(y0), X0 - int(x0):X1 - int(x0)]; al = sub[..., 3:4]
+        F[Y0:Y1, X0:X1] = F[Y0:Y1, X0:X1] * (1 - al) + sub[..., :3] * al
+
+    def draw(s, F, t):
+        lt = t - s.t0; dx, dy, deg, sx, sy, blur = s.m(max(lt, 0.0))
+        gx, gy = s.m.ground(max(lt, 0.0)) if hasattr(s.m, 'ground') else (dx, dy)
+        px, py = s.pos[0] + gx, s.pos[1] + gy; bob = max(0.0, gy - dy)
+        if s.shadow > 0:                                                    # ground shadow, fainter while airborne
+            sw_ = s.w * 0.62 * sx; shh = max(12.0, s.w * 0.07); k = 1 - 0.45 * min(1, bob / max(s.h * 0.12, 1))
+            img = cv2.resize(s.sh_img, (int(sw_), int(shh * 2))); img[..., 3] *= s.shadow * k
+            s._paste(F, img, px - sw_ / 2, py - shh)
+        if s.dust and hasattr(s.m, 'ground'):                                 # puffs kicked up behind the feet
+            rate = max(s.fps / max(s.n, 1), 2.0); ddir = getattr(s.m, 'dir', 1)
+            for j in range(int(lt * rate) - 4, int(lt * rate) + 1):
+                ts = j / rate; age = lt - ts
+                if ts < 0 or not (0 <= age < 0.6) or (hasattr(s.m, 'moving') and not s.m.moving(ts)): continue
+                qx, qy = s.m.ground(ts); r = (0.10 + 0.22 * ease_p2out(age / 0.6)) * s.h; a = 0.42 * (1 - age / 0.6)
+                img = cv2.resize(s.puff, (int(r * 2.6) | 1, int(r * 1.6) | 1)); img[..., 3] *= a
+                cx = s.pos[0] + qx - ddir * (s.w * 0.38 + 40 * age); cy = s.pos[1] + qy - 0.35 * r - 30 * age
+                s._paste(F, img, cx - img.shape[1] / 2, cy - img.shape[0] / 2)
+        img, ax, ay = s.frames[s._idx(lt)]
+        a = math.radians(deg); ca, sa = math.cos(a), math.sin(a)
+        M = np.array([[ca * sx, -sa * sy, 0], [sa * sx, ca * sy, 0]], np.float32)
+        tx, ty = s.pos[0] + dx, s.pos[1] + dy; M[:, 2] = np.array([tx, ty], np.float32) - M[:, :2] @ np.array([ax, ay], np.float32)
+        h, w = img.shape[:2]; corners = np.array([[0, 0, 1], [w, 0, 1], [0, h, 1], [w, h, 1]], np.float32) @ M.T
+        X0, Y0 = np.floor(corners.min(0)).astype(int) - 2; X1, Y1 = np.ceil(corners.max(0)).astype(int) + 2
+        X0, Y0, X1, Y1 = max(0, X0), max(0, Y0), min(W, X1), min(H, Y1)
+        if X1 <= X0 or Y1 <= Y0: return
+        M2 = M.copy(); M2[:, 2] -= (X0, Y0)
+        out = cv2.warpAffine(img, M2, (X1 - X0, Y1 - Y0), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+        if blur > 0.5: k = int(blur) * 2 + 1; out = cv2.blur(out, (k, 1))
+        al = out[..., 3:4] / 255.0; F[Y0:Y1, X0:X1] = F[Y0:Y1, X0:X1] * (1 - al) + out[..., :3] * al
+
+
 def rowfill(img, hole):
     """fill a hole row by row between its left and right edges, soften, and borrow fine texture from the plainest
     neighbouring patch so the fill is not flat"""
@@ -348,8 +483,22 @@ def grabcut_sprite(base, rect, plate=None, bgpt=None, iters=5):
 def motion(spec):
     """JSON motion -> function t -> (dx, dy, deg, sx, sy, blur)
     climb {dx, dy, dur, wig, wf} | bounce {hop, freq, rot} | sway {deg, freq} | float {amp, freq} |
-    slide_in {from:[dx,dy], dur, wobble} | drop {dur, from_y} | path {keys:[[t, dx, dy, deg, scale], ...]}"""
+    slide_in {from:[dx,dy], dur, wobble} | drop {dur, from_y} | path {keys:[[t, dx, dy, deg, scale], ...]} |
+    run {to:[dx,dy], dur, t0, bob, bob_freq, lean, blur, ease} (exposes .ground/.moving for shadow, dust and pose cycling)"""
     k = spec.get('type', 'sway')
+    if k == 'run':
+        tx, ty = spec.get('to', (900, 0)); d = spec.get('dur', 2.0); bob = spec.get('bob', 16); bf = spec.get('bob_freq', 3.0)
+        lean = spec.get('lean', 2.5); blur = spec.get('blur', 3); ez = spec.get('ease', 'linear'); t0 = spec.get('t0', 0.0)
+        E = {'linear': lambda x: x, 'in': lambda x: x * x, 'out': ease_p2out, 'inout': lambda x: x * x * (3 - 2 * x)}[ez]
+        def g(t): q = E(clamp01((t - t0) / d)); return tx * q, ty * q
+        def mv(t): return t0 <= t < t0 + d
+        def m(t):
+            gx, gy = g(t)
+            if not mv(t): return gx, gy, 0, 1, 1, 0
+            ph = math.pi * bf * (t - t0)
+            return gx, gy - bob * abs(math.sin(ph)), lean * math.sin(2 * ph), 1, 1, blur
+        m.ground, m.moving, m.dir = g, mv, (1 if tx >= 0 else -1)
+        return m
     if k == 'climb':
         dx, dy, d, wig, wf = spec.get('dx', 0), spec.get('dy', -60), spec.get('dur', 3.0), spec.get('wig', 3.0), spec.get('wf', 3.0)
         return lambda t: (dx * ease_sine_out(t / d), dy * ease_sine_out(t / d), wig * math.sin(2 * math.pi * wf * t), 1, 1, 0)
@@ -438,6 +587,18 @@ def build_fx(base, specs, img_dir=None):
             ox, oy = f.get('origin', (0, 0)); h, w = im.shape[:2]
             if 'plate' in f: plate = cv2.imread(str(Path(img_dir) / f['plate']))
             sprites.append(Sprite(im, motion(f.get('motion', {'type': 'sway'})), f.get('pivot', (ox + w / 2, oy + h / 2)), (ox, oy)))
+        elif k == 'flipbook':
+            imgs = []
+            for nm in f['frames']:
+                im = cv2.imread(str(Path(img_dir) / nm), cv2.IMREAD_UNCHANGED)
+                if im is None: raise SystemExit(f'missing flipbook frame {nm}')
+                imgs.append(im if im.ndim == 3 else cv2.cvtColor(im, cv2.COLOR_GRAY2BGR))
+            ms = dict(f.get('motion', {'type': 'run'}))
+            if ms.get('type') == 'run' and 'bob_freq' not in ms: ms['bob_freq'] = f.get('fps', 10) / max(len(imgs), 1)
+            sprites.append(Flipbook(imgs, f.get('fps', 10), f.get('pos', (200, 1500)), f.get('height', 520), motion(ms),
+                                    f.get('flip', False), f.get('pingpong', False), f.get('match_color', True),
+                                    f.get('shadow', 0.35), f.get('dust', True), tuple(f.get('dust_color', (150, 170, 190))),
+                                    f.get('t0', 0.0), f.get('cycle_when_still', False)))
         elif k == 'drop_in':
             rgba, plate = cutout_on_plain(base, f['rect']); d = f.get('dur', 0.34)
             sprites.append(Sprite(rgba, drop_motion(d=d), f.get('pivot', (540, 1100)))); land = 0.04 + d

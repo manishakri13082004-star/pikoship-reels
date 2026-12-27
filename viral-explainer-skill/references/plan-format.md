@@ -39,6 +39,28 @@ Coordinates are pixels on the 1080 × 1920 frame of the **source image** (images
   the focus point is kept near the frame centre. Always give some change (at least 1.0 → 1.06).
 - `shake`: `[amplitude_px, duration_s, start_s]`, for an impact.
 
+### Video clip shots (from an image-to-video AI such as Hailo/Hailuo, Kling, Veo)
+
+Use `"clip"` instead of `"img"` when a character must really move (a cat running after a mouse, a bird flapping):
+
+```json
+{"t0": 4.0, "clip": "cat_chase.mp4", "fit": "cover", "focus": [0.5, 0.5], "clip_start": 0.0, "speed": 1.0,
+ "end": "hold", "crop": [0, 0, 1180, 670], "in": {"type": "whip", "dir": "right"}, "cam": [1.0, 540, 960, 1.06, 540, 960]}
+```
+
+- The clip lives in `images_dir`. It is decoded once into `.clipcache/` at the reel's fps; its own sound is dropped
+  (the voice, music and sfx come from `mix_audio.py`).
+- `fit`: `cover` (default) fills 9:16 and crops around `focus` (0–1 of the clip's width and height) — best for 9:16
+  clips. `blurfill` puts a landscape clip across the full width over a blurred, darkened copy of itself.
+- `crop`: `[x0, y0, x1, y1]` in clip pixels, applied first — use it to cut off a watermark or black bars.
+- `clip_start`: seconds into the clip; `speed`: 0.5 = slow motion (in-between frames are blended), 1.5 = faster.
+- `end`: what happens when the clip runs out before the shot ends — `hold` (freeze the last frame), `loop`, `pingpong`.
+- Camera moves, shake, transitions, captions, overlays and `fx` of the kinds `flipbook`, `sprite`, `flow`, `rise`,
+  `breath`, `sway`, `push`, `zoomloop`, `ghost` and `gain` all work on a clip. Effects that need a fixed image
+  (`fire`, `glow`, `pour`, `fade_bright`, `cutout`, `drop_in`) are refused on a clip.
+- Keep clip shots short (2–5 s, cut on the action) so the reel keeps its rhythm; a 6-second AI clip is often two
+  shots (`clip_start` 0 and 3).
+
 ### `in` (transition from the previous shot)
 
 | type | keys | effect |
@@ -74,6 +96,35 @@ Regions: `{"ell": [cx, cy, rx, ry]}`, `{"rect": [x0, y0, x1, y1]}`, `{"poly": [[
 | `cutout` | `rect` [x0, y0, x1, y1] around the object, `bgpt` [x, y] (optional point on plain background), `motion`, `pivot` | cut an animal, prop or hand out of the image and move it; the hole behind it is filled with real texture from the same image |
 | `sprite` | `png` (RGBA file in `img/`), `origin` [x, y], `motion`, `pivot` | lay a ready cut-out PNG (made with rembg, Photoshop, etc.) on the shot and move it |
 
+| `flipbook` | `frames` (2–6 pose images in `img/`), `fps` (10), `pos` [x, y] of the feet, `height` (px), `motion` (usually `run`), `flip`, `pingpong`, `shadow` (0.35), `dust` (true), `t0` | a character that really runs, walks, flaps or hops: its poses are switched while it moves |
+
+#### Running and walking (`flipbook` + `run`)
+
+A single image has one pose, so a cut-out can only glide. For real legs, give 2–6 images of the **same character in
+different poses of one cycle**, each on a plain background (no shadow, no floor): a cat's gallop in 4 poses, a
+mouse's scurry in 2, a bird's wings up and down in 2. The renderer cuts each pose from its background, scales all
+poses to `height`, matches their colours to the first pose (so AI images of slightly different shades do not
+flicker), anchors them at the feet, removes the old background's halo and switches them `fps` times a second while
+the character moves. It adds a soft shadow on the ground (fainter while the body is in the air) and dust puffs
+behind the feet. The poses stop switching when the motion stops.
+
+```json
+"fx": [
+  {"type": "flipbook", "frames": ["mouse_run1.jpg", "mouse_run2.jpg"], "fps": 14, "pos": [-120, 1470], "height": 120,
+   "motion": {"type": "run", "to": [1400, 0], "dur": 3.0, "bob": 8, "blur": 2}},
+  {"type": "flipbook", "frames": ["cat_run1.jpg", "cat_run2.jpg", "cat_run3.jpg", "cat_run4.jpg"], "fps": 10,
+   "pos": [-560, 1500], "height": 330, "motion": {"type": "run", "to": [1600, -10], "dur": 3.3, "t0": 0.4, "bob": 22}}
+]
+```
+
+- `pos` is where the feet touch the ground at the start (it may be off-screen, e.g. x = -560 to run in from the
+  left); `to` is how far it runs. Put the feet on the floor line of the background image.
+- `fps`: 8–12 for a cat or dog, 12–16 for a mouse or bird. `bob` (px) is the up-down of the body per stride; it
+  follows the stride rate unless you give `bob_freq`.
+- `flip: true` mirrors the poses (images face right, character runs left, or the other way).
+- Things drawn later in the `fx` list are in front: list the chased animal first and the chaser second.
+- A flipbook with one image is a quick way to make any plain-background object run, hop or glide in.
+
 #### Cut-out animation (`cutout`, `sprite`)
 
 Put several `cutout` entries in one shot to move several objects (a gecko climbing while its tail bounces); each one
@@ -95,6 +146,7 @@ sway, a lizard's hips for a tail flick); omitted = the box centre.
 | `slide_in` | `from` [dx, dy], `dur` (0.6), `wobble` | enters from off-screen with a small overshoot and settles |
 | `drop` | `from_y` (-700), `dur` (0.45), `t0` | falls in and lands with a squash (add a `shake` on landing) |
 | `path` | `keys` [[t, dx, dy, deg, scale], ...] | any hand-made path, eased between keyframes |
+| `run` | `to` [dx, dy], `dur` (2), `t0`, `bob` (16 px), `bob_freq`, `lean` (2.5 deg), `blur` (3), `ease` linear/in/out/inout | runs across the frame with a stride bob; with `flipbook` it also drives the shadow, dust and pose switching |
 
 Example — gecko climbs and its tail bounces in one shot:
 

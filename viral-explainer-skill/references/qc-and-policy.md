@@ -21,8 +21,10 @@
   across many uploads can be judged repetitious, so vary sets, props and structure details.
 - **Accurate facts.** Every claim matches its sources; no invented numbers; health advice includes when to see a
   doctor. The title and thumbnail promise only what the video shows.
-- **AI disclosure.** Realistic AI images of people, places or events need "Altered or synthetic content: Yes" in
-  YouTube Studio; say so to the user every time.
+- **AI disclosure.** Realistic AI images or AI video clips of people, places, animals or events that a viewer could
+  take as real footage need "Altered or synthetic content: Yes" in YouTube Studio; say so to the user every time.
+- **Clip watermarks.** A free-tier AI clip may carry the tool's watermark; cut it off with `crop` only if the tool's
+  terms allow it, otherwise use the clean export or leave it.
 - **Sensitive content.** No gore; real tragedies shown with symbols; no victims' names unless widely public and
   necessary; no jokes in a tragedy video.
 - **Music and sounds.** Use the code-made pad, the bundled effects or tracks the user is licensed to use (YouTube
