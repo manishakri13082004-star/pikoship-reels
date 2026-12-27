@@ -138,6 +138,33 @@ pushes in (2.5D parallax). Build such shots with `layer`:
 - `motion_blur` (true): fast moves blur along their direction automatically.
 - List order is depth order: later layers are drawn in front. `burst` works the same way for many small copies.
 
+**One image per pose.** Code moves, turns and scales an image, but it cannot change its shape. Every time an object
+must change shape — a hand opens or grips, a lid opens, a fruit gets bitten, a door goes from closed to ajar to open,
+a phone screen lights up — give that layer one image **per pose** and switch between them:
+
+```json
+{"type": "layer", "id": "hand", "height": 1500, "anchor": [0.5, 0.618],
+ "poses": {"open": "hand_01_open.jpg", "grip": "hand_02_grip.jpg"},
+ "pose_keys": [[1.3, "grip"], [3.45, "open"]], "swap": "cut",
+ "keys": [[0.3, 1250, -200, 28, 1, 1], [1.2, 330, 910, 0, 1, 1, "out3"], [3.2, 770, 639, 6, 1, 1, "inout"]]},
+{"type": "layer", "id": "apple", "height": 260, "pos": [330, 1360], "anchor": [0.5, 0.568],
+ "poses": {"whole": "apple_01_whole.jpg", "bitten": "apple_02_bitten.jpg"}, "pose_keys": [[2.05, "bitten"]],
+ "attach": {"to": "hand", "t0": 1.3, "t1": 3.45, "offset": [0, 450]},
+ "drop_after": {"to_y": 1240, "dur": 0.22, "rot": 40, "hide": true}}
+```
+
+- `poses`: name → image (or `{"src", "anchor"}`). All poses of one layer stay on their **full canvas** and get the
+  same scale (from the first pose and `height`), so the same `anchor` fraction is the same point in every pose —
+  generate the poses with the object at the same place and size in the frame. Give a pose its own `anchor` if the
+  AI drew it shifted.
+- `pose` (first pose by default) and `pose_keys` `[[t, name], ...]`: which image is shown from time t.
+- `swap`: `cut` (default; switch during a fast part of the move, where motion blur hides it) or `fade` with
+  `swap_dur` 0.06–0.12 s for a slow change.
+- `id` + `attach` `{to, t0, t1, offset, rot}`: the layer is held by another layer (an apple in a hand) — it follows
+  that layer's anchor and turns with it. `drop_after` `{to_y, dur, dx, rot, hide}`: when let go at `t1`, it falls
+  from there (into a bin, onto a table).
+- A run, walk or flap that repeats is a `flipbook` instead (poses switched in a loop).
+
 #### Running and walking (`flipbook` + `run`)
 
 A single image has one pose, so a cut-out can only glide. For real legs, give 2–6 images of the **same character in

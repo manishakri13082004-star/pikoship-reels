@@ -58,11 +58,14 @@ reference for structure and grammar only; the topic, facts, scenes and lines of 
 
 1. For each shot, ask the image AI for an **empty background plate** (template M in
    `../viral-explainer-skill/references/image-prompts.md`) and for **each moving object separately** on a plain
-   light-grey background (template L): the hand, the glass, the phone, the fruit, the stamp, one germ.
+   backdrop (template L): the hand, the glass, the phone, the fruit, the stamp, one germ. **For every pose an object
+   takes, one more image** (hand open / hand gripping, lid closed / open, fruit whole / bitten): make a pose table
+   per shot first (object | poses | second of each change) and write one prompt per pose.
 2. In the plan, put the plate as the shot's `img` and every object as a `layer` (engine docs: "Layered scenes" in
    `../viral-explainer-skill/references/plan-format.md`): keyframes for slides and turns (a hand turns 3–5° about
    the wrist anchor), `enter` presets (pop, stamp, drop, slide), `shadow`, `parallax` 1.1–1.3 for near objects,
-   `wipe` for shutters and curtains, `burst` for many copies.
+   `wipe` for shutters and curtains, `burst` for many copies, `poses` + `pose_keys` to switch an object's image when
+   it changes shape, `attach` / `drop_after` when one object holds and lets go of another.
 3. Keep every layer alive with a small `idle` motion and give each plate a slow camera push, so `qc_motion.py` passes.
 4. Use AI video clips only where something must bend or deform (an animal walking, liquid pouring); everything rigid
    is a layer — cheaper, sharper and fully controllable.

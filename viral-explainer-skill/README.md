@@ -37,6 +37,7 @@ hota hai.
 | `scripts/mix_audio.py` | Voice + ducked music (a licensed track or a code-made pad) + sound effects, -14 LUFS, optional speed-up |
 | `scripts/qc_motion.py` | Checks that the picture never stands still |
 | `examples/plan.example.json` | A 14-second plan that uses every transition and overlay |
+| `examples/pose-swap-demo.plan.json`, `examples/make_pose_test_assets.py` | A 10-second test of one image per pose: a hand opens and grips, an apple turns bitten and is dropped into a bin whose lid opens and closes, a door goes closed → ajar → open. The script draws simple test images (needs `pip install cairocffi`): `python examples/make_pose_test_assets.py project/img` |
 | `examples/layers-demo.plan.json` | A 12-second test of layered scenes: objects stamp, slide and turn in by keyframes, with shadows, parallax, a germ burst and a rubber stamp; its images are not included |
 | `examples/run-and-clip.plan.json` | An 11-second test: a mouse and a cat running (flipbook + run), then a landscape AI clip with blurfill and a slow-motion clip shot; its images are not included |
 | `examples/cutout-demo.plan.json` | A 26-second music-only demo of cut-out animation (climb, bounce, sway, slide-in, drop); its images are not included, use your own |

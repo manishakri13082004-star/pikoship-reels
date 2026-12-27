@@ -94,6 +94,22 @@ captions in `references/format-b-news.md` (fresh news sources with dates, an acc
 9. **Deliver.** MP4, title, description with sources, tags, a pinned comment with the question, and the checks in
    `references/qc-and-policy.md`, naming any problem with its fix.
 
+## Golden rule for layer-built shots: one image per layer, one image per pose
+
+When a shot is built from layers (format B, and any STILL with moving objects):
+1. **Every object that moves is its own layer image** — the hand, the glass, the phone, the fruit, the bin, the
+   stamp — plus one empty background plate without any of them.
+2. **Every change of shape is its own image.** Code can slide, turn, scale, drop and fade an image, but it cannot
+   bend it. So every pose an object takes needs its own picture of the same object (same angle, light, size and place
+   in the frame): a hand open and a hand gripping; a lid closed and open; a fruit whole and bitten; a door closed,
+   ajar and open; a phone screen dark and lit. Moves that do not change the shape need no new image.
+3. **Plan the poses before the prompts.** For every shot write a small table — object | poses | at which second the
+   pose changes | what the code does between — and give one prompt per pose.
+4. **Switch poses where the eye cannot catch it** — during the fast part of a move (motion blur hides it) or with a
+   0.06–0.12 s fade for a slow change. Use the engine's `poses` + `pose_keys`; use `attach` when one object holds
+   another (an apple in a hand) and `drop_after` when it lets go.
+5. A loop of poses (running, walking, flapping wings) is a `flipbook`.
+
 ## Rules that make the style
 
 - **Every 1–2 seconds a new picture.** 19 shots in 28 s; no shot over 4.5 s; the longest shots are x-rays.

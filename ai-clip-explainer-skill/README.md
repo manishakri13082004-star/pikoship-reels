@@ -20,7 +20,8 @@ mein ek funny gag aata hai. Har 1–2 second par cut hota hai, voice bina ruke c
 ka news myth-buster hai: shuru mein afwaah ("phir lockdown?"), phir itihaas, map, sharir ke andar kya hota hai,
 numbers cheezon ke roop mein, salah, aur end mein wahi afwaah yaad dila kar comment ka sawaal. Isme captions zaroori
 hain, aur har cheez (haath, glass, phone, stamp) alag image hoti hai jise code keyframes se chalata aur ghumata
-hai.
+hai. **Sabse zaroori niyam:** har layer ki alag image, aur har pose ki bhi alag image — haath khula aur haath pakda,
+dhakkan band aur khula, seb poora aur kata — kyunki code image ko khisaka aur ghuma sakta hai, mod nahi sakta.
 Format A mein jahan character hilta hai wahan Hailo jaise AI ki video clip lagti hai. Baaki x-ray shots mein code se hawa ka
 bahaav, chamak aur udta part dikhaya jaata hai.
 

@@ -7,6 +7,8 @@
 - Characters look the same in every shot (face, clothes, set). Regenerate a clip whose face or hands change.
 - No melted hands, extra fingers, or text and logos from the AI tool.
 - The analogy object and the real part are both clearly visible in their x-rays; the glow is on the right part.
+- Layer shots: every object that changes shape has an image for each pose; pose switches are not visible as a jump;
+  no layer ends with a cut edge inside the frame (arms come from the frame edge); no backdrop colour left on edges.
 
 ## Sound
 
