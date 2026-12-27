@@ -1,0 +1,308 @@
+{
+ "duration": 14.0,
+ "images_dir": "img",
+ "out": "out/silent.mp4",
+ "grade": "warm",
+ "label_text": "SAANKETIK CHITRA",
+ "shots": [
+  {
+   "t0": 0.0,
+   "img": "t01.jpg",
+   "cam": [
+    1.0,
+    640,
+    1000,
+    1.12,
+    640,
+    1060
+   ],
+   "label": true,
+   "fx": [
+    {
+     "type": "flow",
+     "amp": 9,
+     "cell": 320,
+     "freq": 0.16,
+     "region": [
+      {
+       "left": 470
+      },
+      {
+       "above": 620
+      }
+     ]
+    },
+    {
+     "type": "fire",
+     "thresh": 150,
+     "amp": 0.35
+    }
+   ]
+  },
+  {
+   "t0": 2.0,
+   "img": "t03.jpg",
+   "cam": [
+    1.0,
+    540,
+    900,
+    1.1,
+    600,
+    980
+   ],
+   "in": {
+    "type": "zoom",
+    "focus": [
+     640,
+     1057
+    ],
+    "amount": 2.6
+   },
+   "fx": [
+    {
+     "type": "fire",
+     "thresh": 170,
+     "amp": 0.55
+    },
+    {
+     "type": "rise",
+     "region": {
+      "ell": [
+       620,
+       600,
+       300,
+       330
+      ]
+     },
+     "amp": 12,
+     "cell": 90,
+     "speed": 100
+    }
+   ]
+  },
+  {
+   "t0": 4.0,
+   "img": "t09.jpg",
+   "cam": [
+    1.0,
+    540,
+    1050,
+    1.16,
+    560,
+    900
+   ],
+   "in": {
+    "type": "whip",
+    "dir": "left"
+   },
+   "shake": [
+    13,
+    0.28,
+    0.38
+   ],
+   "fx": [
+    {
+     "type": "drop_in",
+     "rect": [
+      100,
+      540,
+      960,
+      1600
+     ],
+     "pivot": [
+      540,
+      1100
+     ],
+     "fire_after": true
+    }
+   ],
+   "overlays": [
+    {
+     "type": "tag",
+     "text": "1g",
+     "pos": [
+      880,
+      1520
+     ],
+     "t0": 1.0
+    }
+   ]
+  },
+  {
+   "t0": 6.0,
+   "img": "t11.jpg",
+   "cam": [
+    1.0,
+    540,
+    1300,
+    1.1,
+    540,
+    1200
+   ],
+   "in": {
+    "type": "flash"
+   },
+   "fx": [
+    {
+     "type": "pour",
+     "region": {
+      "above": 1400
+     },
+     "speed": 75,
+     "period": 520,
+     "dir": "up"
+    },
+    {
+     "type": "fire",
+     "thresh": 150,
+     "amp": 0.45
+    }
+   ]
+  },
+  {
+   "t0": 8.0,
+   "img": "t15.jpg",
+   "cam": [
+    1.0,
+    629,
+    860,
+    1.06,
+    629,
+    860
+   ],
+   "in": {
+    "type": "dissolve"
+   },
+   "fx": [
+    {
+     "type": "zoomloop",
+     "c": [
+      629,
+      860
+     ],
+     "period": 3.2,
+     "smax": 1.32
+    }
+   ]
+  },
+  {
+   "t0": 10.0,
+   "img": "t20.jpg",
+   "cam": [
+    1.0,
+    540,
+    1100,
+    1.1,
+    560,
+    1000
+   ],
+   "in": {
+    "type": "wipe",
+    "dir": "left"
+   },
+   "overlays": [
+    {
+     "type": "counter",
+     "from": 1,
+     "to": 1000000000,
+     "t0": 0.6,
+     "t1": 1.6,
+     "pos": [
+      540,
+      1460
+     ],
+     "size": 84
+    }
+   ]
+  },
+  {
+   "t0": 12.0,
+   "img": "t24.jpg",
+   "cam": [
+    1.0,
+    540,
+    1000,
+    1.1,
+    540,
+    1050
+   ],
+   "overlays": [
+    {
+     "type": "badges",
+     "n": 8,
+     "t0": 0.1,
+     "step": 0.2,
+     "c": [
+      540,
+      1050
+     ],
+     "r": 380,
+     "a0": 200,
+     "a1": 340,
+     "size": 74
+    }
+   ]
+  }
+ ],
+ "captions": [
+  {
+   "t": 0.0,
+   "l1": "RAAT KO",
+   "l2": "SAB SO GAYE",
+   "color": "gold"
+  },
+  {
+   "t": 2.0,
+   "l1": "SIRF EK",
+   "l2": "ANGITHI",
+   "color": "red"
+  },
+  {
+   "t": 4.0,
+   "l1": "KAMRE MEIN THI",
+   "l2": "EK ANGITHI",
+   "color": "gold"
+  },
+  {
+   "t": 6.0,
+   "l1": "",
+   "l2": "CARBON MONOXIDE",
+   "color": "cyan"
+  },
+  {
+   "t": 8.0,
+   "l1": "KHOON MEIN",
+   "l2": "OXYGEN KAM",
+   "color": "red"
+  },
+  {
+   "t": 10.0,
+   "l1": "1 GRAM MEIN",
+   "l2": "1 ARAB",
+   "color": "gold"
+  },
+  {
+   "t": 12.0,
+   "l1": "KHULI HAWA",
+   "l2": "MEIN LE JAIYE",
+   "color": "green"
+  }
+ ],
+ "sfx": [
+  {
+   "t": 2.0,
+   "name": "whoosh_soft",
+   "gain": 0.3
+  },
+  {
+   "t": 4.38,
+   "name": "boom_low",
+   "gain": 0.32
+  },
+  {
+   "t": 12.1,
+   "name": "ding_bell",
+   "gain": 0.2
+  }
+ ]
+}

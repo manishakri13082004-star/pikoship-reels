@@ -17,3 +17,10 @@ Python 3 (`pip install numpy pillow pedalboard`), ffmpeg, Node 18+ with npx (Hyp
 
 ## Credits
 Props style based on the mm-reels skill by Grow With AST; asset licences in [`assets/CREDITS.md`](assets/CREDITS.md).
+
+## Also in this repo: viral-explainer-skill
+
+[`viral-explainer-skill/`](viral-explainer-skill/) is a separate skill for the newer viral "camera dives inside"
+explainer style: script formula, image prompts, and a renderer with zoom-through, whip, wipe, flash and dissolve
+transitions, animated counters and badges, and two-line colour-coded captions. Start with its
+[SKILL.md](viral-explainer-skill/SKILL.md).
