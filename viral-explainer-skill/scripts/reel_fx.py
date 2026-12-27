@@ -259,7 +259,7 @@ class Sprite:
         al = out[..., 3:4].astype(np.float32) / 255; F[:] = F * (1 - al) + out[..., :3].astype(np.float32) * al
 
 
-def cut_plain_any(img):
+def cut_plain_any(img, crop=True):
     """an object on a plain studio background (any image size) or an RGBA PNG -> (RGBA crop, alpha area).
     The background is a smooth surface fitted to the image border; GrabCut does the edge."""
     if img.ndim == 3 and img.shape[2] == 4:
@@ -291,7 +291,8 @@ def cut_plain_any(img):
         img = np.dstack([bgr, a])
     img = _defringe(img)
     a = img[..., 3]; ys, xs = np.where(a > 60)
-    if len(ys) == 0: raise SystemExit('flipbook: no object found in a frame (use a plain background)')
+    if len(ys) == 0: raise SystemExit('no object found in an image (use a plain background)')
+    if not crop: return img, float((a > 127).sum())
     y0, y1, x0, x1 = max(0, ys.min() - 4), ys.max() + 5, max(0, xs.min() - 4), xs.max() + 5
     return img[y0:y1, x0:x1].copy(), float((a > 127).sum())
 
@@ -597,6 +598,233 @@ def drop_motion(fy=-1750, d=0.34, t0=0.04):
     return m
 
 
+# ---------------------------------------------------------------- layers (2.5D motion graphics: every object its own image)
+EASE = {'linear': lambda x: x, 'in': lambda x: x * x, 'out': ease_p2out, 'inout': lambda x: x * x * (3 - 2 * x),
+        'back': lambda x: back_out(x), 'in3': ease_p3in, 'out3': ease_p3out}
+
+
+def load_layer_image(path, height=None, width=None, flip=False):
+    """RGBA PNG, or an object on a plain background (cut out automatically) -> (bgr float32, alpha 0..1) crop"""
+    im = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    if im is None: raise SystemExit(f'missing layer image {path}')
+    if im.ndim == 2: im = cv2.cvtColor(im, cv2.COLOR_GRAY2BGR)
+    if im.shape[2] == 4:
+        a = im[..., 3]; ys, xs = np.where(a > 8)
+        im = _defringe(im[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
+    else:
+        im, _ = cut_plain_any(im)
+    if height or width:
+        k = (height / im.shape[0]) if height else (width / im.shape[1])
+        im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+    if flip: im = im[:, ::-1].copy()
+    return im[..., :3].astype(np.float32), im[..., 3].astype(np.float32) / 255
+
+
+def load_pose_set(paths, height=None, width=None, flip=False):
+    """all poses of one object, cut from their plain backgrounds but kept on their full canvas, so the same anchor
+    fraction is the same point in every pose; all are scaled by one factor (the first pose's object -> height)"""
+    out, k = [], None
+    for pth in paths:
+        im = cv2.imread(str(pth), cv2.IMREAD_UNCHANGED)
+        if im is None: raise SystemExit(f'missing pose image {pth}')
+        if im.ndim == 2: im = cv2.cvtColor(im, cv2.COLOR_GRAY2BGR)
+        im = _defringe(im) if im.shape[2] == 4 else cut_plain_any(im, crop=False)[0]
+        if k is None:
+            ys, xs = np.where(im[..., 3] > 127)
+            k = (height / (ys.max() - ys.min() + 1)) if height else (width / (xs.max() - xs.min() + 1)) if width else 1.0
+        im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+        if flip: im = im[:, ::-1].copy()
+        out.append((im[..., :3].astype(np.float32), im[..., 3].astype(np.float32) / 255))
+    return out
+
+
+def _blit_affine(F, bgr, al, M, opacity=1.0, blur_vec=None):
+    """warp a layer (bgr, alpha) with the 2x3 matrix M into F (float BGR), only inside its bounding box"""
+    h, w = al.shape; c = np.array([[0, 0, 1], [w, 0, 1], [0, h, 1], [w, h, 1]], np.float32) @ M.T
+    pad = 4 + (int(np.hypot(*blur_vec)) if blur_vec is not None else 0)
+    X0, Y0 = np.floor(c.min(0)).astype(int) - pad; X1, Y1 = np.ceil(c.max(0)).astype(int) + pad
+    X0, Y0, X1, Y1 = max(0, X0), max(0, Y0), min(W, X1), min(H, Y1)
+    if X1 <= X0 or Y1 <= Y0 or opacity <= 0.003: return
+    M2 = M.copy(); M2[:, 2] -= (X0, Y0); sz = (X1 - X0, Y1 - Y0)
+    pm = np.dstack([bgr * al[..., None], al])                       # premultiplied, so blur makes no halo
+    out = cv2.warpAffine(pm, M2, sz, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    if blur_vec is not None:
+        L = float(np.hypot(*blur_vec))
+        if L > 2:
+            n = int(L) | 1; k = np.zeros((n, n), np.float32); a = math.atan2(blur_vec[1], blur_vec[0])
+            cv2.line(k, (int(n / 2 - math.cos(a) * n / 2), int(n / 2 - math.sin(a) * n / 2)),
+                     (int(n / 2 + math.cos(a) * n / 2), int(n / 2 + math.sin(a) * n / 2)), 1.0, 1)
+            k /= max(k.sum(), 1e-6); out = cv2.filter2D(out, -1, k)
+    A = out[..., 3:4] * opacity; F[Y0:Y1, X0:X1] = F[Y0:Y1, X0:X1] * (1 - A) + out[..., :3] * opacity
+
+
+class Layer:
+    """one object of a 2.5D scene, from its own image, moved by keyframes:
+    keys [[t, x, y, rot, scale, opacity, ease], ...] place the layer's anchor point on the frame; enter/exit presets
+    (pop, fade, slide, drop, stamp, grow), an idle motion on top, a drop shadow, automatic motion blur, a wipe
+    reveal, and parallax against the shot's camera move (parallax > 1 = nearer the camera)."""
+    def __init__(s, bgr, al, spec, cam=None, dur=1.0, poses=None):
+        s.bgr, s.al = bgr, al; h, w = al.shape
+        an = spec.get('anchor', [0.5, 0.5]); s.ax, s.ay = (an[0] * w, an[1] * h) if max(an) <= 1.0 else tuple(an)
+        s.id = spec.get('id'); s.attach = spec.get('attach'); s.target = None; s.fall = spec.get('drop_after')
+        # poses: name -> (bgr, alpha, ax, ay, shadow alpha); pose_keys [[t, name], ...] switch the image
+        s.poses = {}
+        for name, (pb, pa, pan) in (poses or {}).items():
+            ph, pw = pa.shape; pan = pan or an
+            s.poses[name] = (pb, pa) + ((pan[0] * pw, pan[1] * ph) if max(pan) <= 1.0 else tuple(pan))
+        s.pkeys = sorted(spec.get('pose_keys', []), key=lambda k: k[0]); s.pose0 = spec.get('pose')
+        s.swap = spec.get('swap', 'cut'); s.swap_d = spec.get('swap_dur', 0.08)
+        pos = spec.get('pos', [540, 960]); keys = spec.get('keys') or [[0, pos[0], pos[1], spec.get('rot', 0), spec.get('scale', 1), 1]]
+        s.keys = [list(k) + [None] * (7 - len(k)) for k in sorted(keys, key=lambda k: k[0])]
+        for k in s.keys:
+            for i, dv in ((3, 0.0), (4, 1.0), (5, 1.0)):
+                if k[i] is None: k[i] = dv
+        s.enter, s.exit, s.wipe = spec.get('enter'), spec.get('exit'), spec.get('wipe')
+        s.idle = motion(spec['idle']) if spec.get('idle') else None
+        s.par = spec.get('parallax', 1.0); s.cam, s.dur = cam, max(dur, 1e-3)
+        s.mblur = spec.get('motion_blur', True)
+        sh = spec.get('shadow'); s.shspec = sh
+        if sh:
+            sa = cv2.GaussianBlur(al, (0, 0), sh.get('blur', 12)); s.sh = (sh.get('dx', 10), sh.get('dy', 18), sa, sh.get('opacity', 0.35))
+        else: s.sh = None
+        s.shcache = {}
+
+    def _keys(s, t):
+        K = s.keys
+        if t <= K[0][0]: return K[0][1:6]
+        for a, b in zip(K, K[1:]):
+            if t <= b[0]:
+                e = EASE.get(b[6] or 'inout', EASE['inout']); q = e((t - a[0]) / max(b[0] - a[0], 1e-6))
+                return [a[i] + (b[i] - a[i]) * q for i in range(1, 6)]
+        return K[-1][1:6]
+
+    def _preset(s, spec, t, out):
+        """offsets (dx, dy, drot, scale_mul, op_mul) of an enter (out=False) or exit (out=True) preset"""
+        if not spec: return 0, 0, 0, 1, 1
+        t0, d = spec.get('t0', 0.0), spec.get('dur', 0.35); kind = spec.get('type', 'pop')
+        if out:
+            if t < t0: return 0, 0, 0, 1, 1
+            p = 1 - clamp01((t - t0) / d)
+        else:
+            if t < t0: return 0, 0, 0, 1, 0
+            p = clamp01((t - t0) / d)
+        if p >= 1: return 0, 0, 0, 1, 1
+        if kind == 'fade': return 0, 0, 0, 1, p
+        if kind == 'pop': return 0, 0, 0, max(back_out(p, 2.6), 0.001), min(1, p * 4)
+        if kind == 'grow': return 0, 0, 0, max(ease_p3out(p), 0.001), min(1, p * 3)
+        if kind == 'stamp': return 0, 0, 0, 1 + 0.9 * (1 - ease_p3in(p)), min(1, p * 3)
+        if kind == 'drop': return 0, -spec.get('dist', 1400) * (1 - ease_p3in(p)), 0, 1, 1
+        if kind == 'slide':
+            dirs = {'left': (-1, 0), 'right': (1, 0), 'top': (0, -1), 'bottom': (0, 1)}
+            fx, fy = spec['from'] if isinstance(spec.get('from'), list) else dirs[spec.get('from', 'right')]
+            dist = spec.get('dist', 1100); q = 1 - ease_p3out(p)
+            return fx * dist * q, fy * dist * q, spec.get('rot', 0) * q, 1, 1
+        raise ValueError(f'unknown enter/exit {kind}')
+
+    def _attached(s, t):
+        a = s.attach
+        return a is not None and s.target is not None and a.get('t0', -1e9) <= t < a.get('t1', 1e9)
+
+    def _follow(s, t):
+        """position while held by another layer: the target's anchor plus an offset that turns with it"""
+        tx, ty, tr, tsx, tsy, _ = s.target.state(t); ox, oy = s.attach.get('offset', [0, 0]); a = math.radians(tr)
+        return (tx + (ox * math.cos(a) - oy * math.sin(a)) * tsx, ty + (ox * math.sin(a) + oy * math.cos(a)) * tsy,
+                tr + s.attach.get('rot', 0))
+
+    def state(s, t):
+        x, y, rot, sc, op = s._keys(t)
+        if s.attach is not None and s.target is not None:
+            t0a, t1a = s.attach.get('t0', -1e9), s.attach.get('t1', 1e9)
+            if t0a <= t < t1a:
+                x, y, rot = s._follow(t)
+            elif t >= t1a and s.fall:                                    # released: falls from where it was let go
+                x1, y1, r1 = s._follow(t1a - 1e-4); tt = t - t1a; d = s.fall.get('dur', 0.45)
+                q = ease_p3in(clamp01(tt / d)); y = y1 + (s.fall.get('to_y', y1 + 500) - y1) * q
+                x = x1 + s.fall.get('dx', 0) * q; rot = r1 + s.fall.get('rot', 90) * q
+                if tt > d and s.fall.get('hide', False): op = 0
+        for spec, out in ((s.enter, False), (s.exit, True)):
+            dx, dy, dr, sm, om = s._preset(spec, t, out); x += dx; y += dy; rot += dr; sc *= sm; op *= om
+        sx = sy = 1.0
+        if s.idle:
+            dx, dy, dr, sx, sy, _ = s.idle(t); x += dx; y += dy; rot += dr
+        if s.cam is not None and s.par != 1.0:                         # parallax: extra zoom about the camera focus
+            c = s.cam; pp = ease_sine_out(clamp01(t / s.dur)); S = c[0] + (c[3] - c[0]) * pp
+            fx_, fy_ = c[1] + (c[4] - c[1]) * pp, c[2] + (c[5] - c[2]) * pp; k = S ** (s.par - 1)
+            x, y, sc = fx_ + (x - fx_) * k, fy_ + (y - fy_) * k, sc * k
+        return x, y, rot, sc * sx, sc * sy, op
+
+    def matrix(s, x, y, rot, sx, sy):
+        a = math.radians(rot); ca, sa = math.cos(a), math.sin(a)
+        M = np.array([[ca * sx, -sa * sy, 0], [sa * sx, ca * sy, 0]], np.float32)
+        M[:, 2] = np.array([x, y], np.float32) - M[:, :2] @ np.array([s.ax, s.ay], np.float32); return M
+
+    def _pose_at(s, t):
+        cur, prev, tk = s.pose0, None, None
+        for k in s.pkeys:
+            if k[0] <= t: prev, cur, tk = cur, k[1], k[0]
+        return cur, prev, tk
+
+    def _use(s, name):
+        """switch the drawn image to pose `name` (keeps the anchor point where it is)"""
+        if name is None or name not in s.poses: return
+        s.bgr, s.al, s.ax, s.ay = s.poses[name]
+        if s.shspec:
+            if name not in s.shcache: s.shcache[name] = cv2.GaussianBlur(s.al, (0, 0), s.shspec.get('blur', 12))
+            s.sh = (s.sh[0], s.sh[1], s.shcache[name], s.sh[3])
+
+    def draw(s, F, t):
+        if s.poses:
+            cur, prev, tk = s._pose_at(t)
+            if s.swap == 'fade' and prev is not None and tk is not None and t - tk < s.swap_d:
+                q = (t - tk) / s.swap_d; s._use(prev); s._draw(F, t, 1 - q); s._use(cur); s._draw(F, t, q); return
+            s._use(cur)
+        s._draw(F, t, 1.0)
+
+    def _draw(s, F, t, opk):
+        x, y, rot, sx, sy, op = s.state(t); op *= opk
+        if op <= 0.003 or sx <= 0.002: return
+        if s.wipe:                                                      # reveal or hide the layer with a moving edge
+            wsp = s.wipe; p = clamp01((t - wsp.get('t0', 0)) / wsp.get('dur', 0.5)); h, w = s.al.shape
+            ramp = np.clip(((np.arange(h if wsp.get('dir', 'up') in ('up', 'down') else w, dtype=np.float32)) /
+                            (h if wsp.get('dir', 'up') in ('up', 'down') else w)), 0, 1)
+            if wsp.get('dir', 'up') in ('up', 'left'): ramp = 1 - ramp
+            edge = p if wsp.get('mode', 'hide') == 'hide' else 1 - p
+            m = np.clip((ramp - edge) / 0.02 + 0.5, 0, 1)
+            if wsp.get('mode', 'hide') == 'show': m = 1 - m
+            al = s.al * (m[:, None] if wsp.get('dir', 'up') in ('up', 'down') else m[None, :])
+        else: al = s.al
+        M = s.matrix(x, y, rot, sx, sy); bv = None
+        if s.mblur:
+            px, py, *_ = s.state(t - 1 / 30); bv = ((x - px) * 0.7, (y - py) * 0.7)
+            if np.hypot(*bv) < 3: bv = None
+        if s.sh is not None:
+            dx, dy, sa, so = s.sh; Ms = M.copy(); Ms[:, 2] += (dx, dy)
+            _blit_affine(F, np.zeros_like(s.bgr), sa * (al > 0.02) if s.wipe else sa, Ms, so * op, bv)
+        _blit_affine(F, s.bgr, al, M, op, bv)
+
+
+class Burst:
+    """many small copies of one image fly out from a point and settle (germs spreading, coins, seeds, sparks)"""
+    def __init__(s, bgr, al, spec):
+        r = np.random.default_rng(spec.get('seed', 0)); n = spec.get('n', 30); s.bgr, s.al = bgr, al
+        s.t0, s.d = spec.get('t0', 0.0), spec.get('dur', 0.9); s.o = np.array(spec.get('origin', [540, 960]), np.float32)
+        a0, a1 = [math.radians(v) for v in spec.get('angles', [0, 360])]; ang = r.uniform(a0, a1, n)
+        dmin, dmax = spec.get('dist', [150, 520]); dist = r.uniform(dmin, dmax, n)
+        s.end = np.stack([np.cos(ang), np.sin(ang)], 1) * dist[:, None]
+        smin, smax = spec.get('size', [0.4, 1.0]); s.sc = r.uniform(smin, smax, n); s.spin = r.uniform(-1, 1, n) * spec.get('spin', 220)
+        s.lag = r.uniform(0, spec.get('stagger', 0.25), n); h, w = al.shape; s.ax, s.ay = w / 2, h / 2
+    def draw(s, F, t):
+        lt = t - s.t0
+        if lt <= 0: return
+        for e, sc, sp, lg in zip(s.end, s.sc, s.spin, s.lag):
+            q = clamp01((lt - lg) / s.d)
+            if q <= 0: continue
+            p = ease_p3out(q); x, y = s.o + e * p; a = math.radians(sp * p); k = sc * min(1, q * 5)
+            ca, sa = math.cos(a), math.sin(a); M = np.array([[ca * k, -sa * k, 0], [sa * k, ca * k, 0]], np.float32)
+            M[:, 2] = np.array([x, y], np.float32) - M[:, :2] @ np.array([s.ax, s.ay], np.float32)
+            _blit_affine(F, s.bgr, s.al, M, 1.0)
+
+
 # ---------------------------------------------------------------- fx factory (JSON -> objects)
 def _color(c, default):
     if c is None: return default
@@ -605,9 +833,9 @@ def _color(c, default):
     return tuple(c)
 
 
-def build_fx(base, specs, img_dir=None):
+def build_fx(base, specs, img_dir=None, cam=None, dur=1.0):
     """returns (plate, warps, posts, sprites, posts2, landing_time) for one shot from its "fx" list"""
-    plate, warps, posts, sprites, posts2, land = base, [], [], [], [], None
+    plate, warps, posts, sprites, posts2, land = base, [], [], [], [], None; registry = {}
     for f in specs or []:
         k = f['type']; reg = region(f.get('region'))
         if k == 'fire':
@@ -656,6 +884,22 @@ def build_fx(base, specs, img_dir=None):
             posts2.append(Stream(f['path'], f.get('count', 26), f.get('speed', 420), tuple(f.get('color', (255, 235, 200))),
                                  f.get('width', 4), f.get('length', 34), f.get('spread', 10), f.get('t0', 0.0),
                                  f.get('seed', 0), f.get('fade_in', 0.3), f.get('glow', 1.0)))
+        elif k == 'layer':
+            poses = {}
+            if f.get('poses'):
+                items = [(n, {'src': ps} if isinstance(ps, str) else ps) for n, ps in f['poses'].items()]
+                imgs = load_pose_set([Path(img_dir) / ps['src'] for _, ps in items], f.get('height'), f.get('width'), f.get('flip', False))
+                for (name, ps), (pb, pa) in zip(items, imgs): poses[name] = (pb, pa, ps.get('anchor'))
+                first = f.get('pose') or next(iter(poses)); f = dict(f, pose=first)
+                bgr, al = poses[first][0], poses[first][1]
+                if poses[first][2]: f['anchor'] = poses[first][2]
+            else:
+                bgr, al = load_layer_image(Path(img_dir) / f['src'], f.get('height'), f.get('width'), f.get('flip', False))
+            L = Layer(bgr, al, f, cam, dur, poses); sprites.append(L)
+            if L.id: registry[L.id] = L
+        elif k == 'burst':
+            bgr, al = load_layer_image(Path(img_dir) / f['src'], f.get('height', 60), None, False)
+            sprites.append(Burst(bgr, al, f))
         elif k == 'drop_in':
             rgba, plate = cutout_on_plain(base, f['rect']); d = f.get('dur', 0.34)
             sprites.append(Sprite(rgba, drop_motion(d=d), f.get('pivot', (540, 1100)))); land = 0.04 + d
@@ -663,6 +907,10 @@ def build_fx(base, specs, img_dir=None):
             if f.get('fire_after'): posts2.append(Gate(Glow(base, f.get('thresh', 175), f.get('amp', 0.6), flicker=True, color=WARM), land + 0.1))
         else:
             raise ValueError(f'unknown fx type {k}')
+    for sp in sprites:                                                   # layers held by another layer
+        if isinstance(sp, Layer) and sp.attach:
+            if sp.attach.get('to') not in registry: raise SystemExit(f"attach: no layer with id {sp.attach.get('to')}")
+            sp.target = registry[sp.attach['to']]
     return plate, warps, posts, sprites, posts2, land
 
 

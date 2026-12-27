@@ -21,6 +21,14 @@ reference (cut detection, optical flow, caption changes, audio envelope):
 Choose A for a "how does this little thing work" topic; choose B for a health or news topic that people are
 worried or confused about.
 
+The two references are built differently, and so are the two formats:
+- **A uses AI video clips** for the people and the part flying in (they bend and turn in 3-D), plus animated x-ray
+  stills.
+- **B uses layers**: every object is its own image on a plain background, moved by code keyframes over an empty
+  background plate (measured: the moving hand is one rigid piece within 0.1–0.9 px; near and far layers move at
+  different speeds). Use the engine's `layer` and `burst` effects; see `references/format-b-news.md`, "How to build
+  format B".
+
 Read these before working:
 - `references/style-guide.md` — format A measured: shot list of the reference, pacing, shot types, camera, sound,
   grade, comedy.
@@ -85,6 +93,22 @@ captions in `references/format-b-news.md` (fresh news sources with dates, an acc
    the voice.
 9. **Deliver.** MP4, title, description with sources, tags, a pinned comment with the question, and the checks in
    `references/qc-and-policy.md`, naming any problem with its fix.
+
+## Golden rule for layer-built shots: one image per layer, one image per pose
+
+When a shot is built from layers (format B, and any STILL with moving objects):
+1. **Every object that moves is its own layer image** — the hand, the glass, the phone, the fruit, the bin, the
+   stamp — plus one empty background plate without any of them.
+2. **Every change of shape is its own image.** Code can slide, turn, scale, drop and fade an image, but it cannot
+   bend it. So every pose an object takes needs its own picture of the same object (same angle, light, size and place
+   in the frame): a hand open and a hand gripping; a lid closed and open; a fruit whole and bitten; a door closed,
+   ajar and open; a phone screen dark and lit. Moves that do not change the shape need no new image.
+3. **Plan the poses before the prompts.** For every shot write a small table — object | poses | at which second the
+   pose changes | what the code does between — and give one prompt per pose.
+4. **Switch poses where the eye cannot catch it** — during the fast part of a move (motion blur hides it) or with a
+   0.06–0.12 s fade for a slow change. Use the engine's `poses` + `pose_keys`; use `attach` when one object holds
+   another (an apple in a hand) and `drop_after` when it lets go.
+5. A loop of poses (running, walking, flapping wings) is a `flipbook`.
 
 ## Rules that make the style
 
