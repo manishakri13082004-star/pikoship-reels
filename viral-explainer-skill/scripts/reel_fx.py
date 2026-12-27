@@ -394,6 +394,53 @@ class Flipbook:
         al = out[..., 3:4] / 255.0; F[Y0:Y1, X0:X1] = F[Y0:Y1, X0:X1] * (1 - al) + out[..., :3] * al
 
 
+class Highlight:
+    """glowing outline around one object of a still (the 'look here' moment): a bright rim just outside the object's
+    edge plus a soft glow, fading in at t0, optionally pulsing, optionally brightening the object itself"""
+    def __init__(s, alpha, color=(110, 255, 120), width=9, glow=22, t0=0.0, ramp=0.18, pulse=0.25, fill=0.0):
+        m = (alpha > 0.5).astype(np.uint8); k = max(3, int(width) | 1)
+        band = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))).astype(np.float32) - m
+        band = cv2.GaussianBlur(band, (0, 0), 1.6)
+        small = cv2.resize(band, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA)
+        halo = cv2.resize(cv2.GaussianBlur(small, (0, 0), glow / 4), (W, H), interpolation=cv2.INTER_LINEAR)
+        halo *= 1.0 / max(halo.max(), 1e-3)
+        s.add = ((band * 1.0 + halo * 0.7)[..., None] * np.array(color, np.float32)).astype(np.float32)
+        s.inner = (alpha.astype(np.float32) * fill)[..., None]; s.t0, s.ramp, s.pulse = t0, ramp, pulse
+    def apply(s, F, t):
+        if t < s.t0: return
+        k = min(1.0, (t - s.t0) / s.ramp) * (1 - s.pulse + s.pulse * (0.5 + 0.5 * math.cos(2 * math.pi * 1.4 * (t - s.t0))))
+        if s.inner.any(): F += (255 - F) * s.inner * k
+        F += s.add * k
+
+
+class Stream:
+    """air, water or light flowing along a path: glowing dashes travel along a polyline in a loop (x-ray shots:
+    air going through a valve, blood through a vessel, current along a wire). Drawn additively with a soft glow."""
+    def __init__(s, path, count=26, speed=420, color=(255, 235, 200), width=4, length=34, spread=10, t0=0.0,
+                 seed=0, fade_in=0.3, glow=1.0):
+        P = np.array(path, np.float32); seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
+        s.P, s.cum = P, np.concatenate([[0], np.cumsum(seg)]); s.L = float(s.cum[-1])
+        r = np.random.default_rng(seed); s.ph = r.random(count); s.off = r.normal(0, spread, count)
+        s.sp = speed * (0.8 + 0.4 * r.random(count)); s.col = np.array(color, np.float32)
+        s.w, s.len, s.t0, s.fade, s.glow = width, length, t0, fade_in, glow
+    def at(s, d):
+        d = min(max(d, 0), s.L); i = min(int(np.searchsorted(s.cum, d, side='right')) - 1, len(s.P) - 2)
+        a, b = s.P[i], s.P[i + 1]; seg = max(s.cum[i + 1] - s.cum[i], 1e-3); q = (d - s.cum[i]) / seg
+        tang = (b - a) / seg; return a + (b - a) * q, np.array([-tang[1], tang[0]], np.float32)
+    def apply(s, F, t):
+        if t < s.t0: return
+        lt = t - s.t0; k = min(1.0, lt / max(s.fade, 1e-3)); canvas = np.zeros((H // 2, W // 2), np.float32)
+        for ph, off, sp in zip(s.ph, s.off, s.sp):
+            d = (ph * s.L + sp * lt) % s.L; e = 1.0 - abs(2 * d / s.L - 1) ** 6        # fade at both path ends
+            p1, n1 = s.at(d); p0, _ = s.at(d - s.len)
+            q1, q0 = (p1 + n1 * off) / 2, (p0 + n1 * off) / 2
+            cv2.line(canvas, (int(q0[0] * 4), int(q0[1] * 4)), (int(q1[0] * 4), int(q1[1] * 4)), float(e),
+                     max(1, int(s.w / 2)), cv2.LINE_AA, shift=2)
+        g = cv2.GaussianBlur(canvas, (0, 0), 3.5) * 1.6 * s.glow + canvas
+        g = cv2.resize(g, (W, H), interpolation=cv2.INTER_LINEAR)
+        F += np.clip(g, 0, 1.5)[..., None] * s.col * (0.9 * k)
+
+
 def rowfill(img, hole):
     """fill a hole row by row between its left and right edges, soften, and borrow fine texture from the plainest
     neighbouring patch so the fill is not flat"""
@@ -450,7 +497,7 @@ def patch_fill(img, hole):
         return rowfill(img, hole)
 
 
-def grabcut_sprite(base, rect, plate=None, bgpt=None, iters=5):
+def grabcut_sprite(base, rect, plate=None, bgpt=None, iters=5, mask_only=False, min_part=1.0):
     """cut an object (animal, prop, hand) out of a natural background. rect = box around it; bgpt = a point on plain
     background if the box edges are busy. Returns (full-frame RGBA sprite, plate with the hole filled).
     Pass the current plate to cut several objects from one image."""
@@ -471,9 +518,11 @@ def grabcut_sprite(base, rect, plate=None, bgpt=None, iters=5):
     fg = np.isin(m, (cv2.GC_FGD, cv2.GC_PR_FGD)).astype(np.uint8)
     fg = cv2.morphologyEx(cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     k, cc, st, _ = cv2.connectedComponentsWithStats(fg)
-    if k > 1: fg = (cc == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA])).astype(np.uint8)
+    if k > 1:
+        ar = st[1:, cv2.CC_STAT_AREA]; fg = np.isin(cc, [i + 1 for i in range(k - 1) if ar[i] >= min_part * ar.max()]).astype(np.uint8)
     ff = np.pad(fg.copy(), 1); cv2.floodFill(ff, None, (0, 0), 2); fg[ff[1:-1, 1:-1] == 0] = 1
     a = np.clip(cv2.distanceTransform(fg, cv2.DIST_L2, 5) / 3.0, 0, 1)
+    if mask_only: return a
     hole = cv2.dilate(fg, np.ones((25, 25), np.uint8)); inp = patch_fill(plate, hole)
     soft = cv2.GaussianBlur(hole.astype(np.float32), (0, 0), 6)[..., None]
     newplate = (inp * soft + plate.astype(np.float32) * (1 - soft)).astype(np.uint8)
@@ -599,6 +648,14 @@ def build_fx(base, specs, img_dir=None):
                                     f.get('flip', False), f.get('pingpong', False), f.get('match_color', True),
                                     f.get('shadow', 0.35), f.get('dust', True), tuple(f.get('dust_color', (150, 170, 190))),
                                     f.get('t0', 0.0), f.get('cycle_when_still', False)))
+        elif k == 'highlight':
+            a = grabcut_sprite(base, f['rect'], None, f.get('bgpt'), mask_only=True, min_part=f.get('min_part', 0.15))
+            posts2.append(Highlight(a, tuple(f.get('color', (110, 255, 120))), f.get('width', 9), f.get('glow', 22),
+                                    f.get('t0', 0.0), f.get('ramp', 0.18), f.get('pulse', 0.25), f.get('fill', 0.0)))
+        elif k == 'stream':
+            posts2.append(Stream(f['path'], f.get('count', 26), f.get('speed', 420), tuple(f.get('color', (255, 235, 200))),
+                                 f.get('width', 4), f.get('length', 34), f.get('spread', 10), f.get('t0', 0.0),
+                                 f.get('seed', 0), f.get('fade_in', 0.3), f.get('glow', 1.0)))
         elif k == 'drop_in':
             rgba, plate = cutout_on_plain(base, f['rect']); d = f.get('dur', 0.34)
             sprites.append(Sprite(rgba, drop_motion(d=d), f.get('pivot', (540, 1100)))); land = 0.04 + d

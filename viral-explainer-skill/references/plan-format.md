@@ -56,8 +56,8 @@ Use `"clip"` instead of `"img"` when a character must really move (a cat running
 - `clip_start`: seconds into the clip; `speed`: 0.5 = slow motion (in-between frames are blended), 1.5 = faster.
 - `end`: what happens when the clip runs out before the shot ends — `hold` (freeze the last frame), `loop`, `pingpong`.
 - Camera moves, shake, transitions, captions, overlays and `fx` of the kinds `flipbook`, `sprite`, `flow`, `rise`,
-  `breath`, `sway`, `push`, `zoomloop`, `ghost` and `gain` all work on a clip. Effects that need a fixed image
-  (`fire`, `glow`, `pour`, `fade_bright`, `cutout`, `drop_in`) are refused on a clip.
+  `breath`, `sway`, `push`, `zoomloop`, `ghost`, `gain` and `stream` all work on a clip. Effects that need a fixed image
+  (`fire`, `glow`, `pour`, `fade_bright`, `cutout`, `drop_in`, `highlight`) are refused on a clip.
 - Keep clip shots short (2–5 s, cut on the action) so the reel keeps its rhythm; a 6-second AI clip is often two
   shots (`clip_start` 0 and 3).
 
@@ -96,6 +96,8 @@ Regions: `{"ell": [cx, cy, rx, ry]}`, `{"rect": [x0, y0, x1, y1]}`, `{"poly": [[
 | `cutout` | `rect` [x0, y0, x1, y1] around the object, `bgpt` [x, y] (optional point on plain background), `motion`, `pivot` | cut an animal, prop or hand out of the image and move it; the hole behind it is filled with real texture from the same image |
 | `sprite` | `png` (RGBA file in `img/`), `origin` [x, y], `motion`, `pivot` | lay a ready cut-out PNG (made with rembg, Photoshop, etc.) on the shot and move it |
 
+| `stream` | `path` [[x, y], ...], `count` (26), `speed` (420 px/s), `color` [b, g, r], `width`, `length`, `spread`, `t0`, `seed` | air, water, blood or current flowing along a path as glowing dashes (x-ray shots); works on clips too |
+| `highlight` | `rect` around the object, `bgpt`, `color` [b, g, r] (green), `width`, `glow`, `t0`, `pulse`, `fill`, `min_part` | the "look here" moment: a glowing outline around one object of a still |
 | `flipbook` | `frames` (2–6 pose images in `img/`), `fps` (10), `pos` [x, y] of the feet, `height` (px), `motion` (usually `run`), `flip`, `pingpong`, `shadow` (0.35), `dust` (true), `t0` | a character that really runs, walks, flaps or hops: its poses are switched while it moves |
 
 #### Running and walking (`flipbook` + `run`)

@@ -37,7 +37,7 @@ def load(name):
 
 # ---------------------------------------------------------------- video clips (e.g. from an image-to-video AI)
 CLIPS = BASE / '.clipcache'
-BASE_ONLY = {'fire', 'glow', 'pour', 'fade_bright', 'cutout', 'drop_in'}   # need a fixed image, not a moving clip
+BASE_ONLY = {'fire', 'glow', 'pour', 'fade_bright', 'cutout', 'drop_in', 'highlight'}   # need a fixed image, not a moving clip
 
 
 def clip_key(sh):

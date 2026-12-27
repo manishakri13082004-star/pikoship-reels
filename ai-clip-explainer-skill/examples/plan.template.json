@@ -1,0 +1,40 @@
+{
+  "duration": 28.0, "fps": 30, "images_dir": "img", "out": "out/silent.mp4", "grade": "warm",
+  "shots": [
+    {"t0": 0.00, "clip": "s01_clip.mp4", "cam": [1.0, 540, 960, 1.05, 540, 960]},
+    {"t0": 0.80, "img": "s02.jpg", "in": {"type": "cut", "punch": false}, "cam": [1.02, 540, 960, 1.10, 540, 1000]},
+    {"t0": 1.37, "clip": "s03_clip.mp4", "in": {"type": "cut", "punch": false}, "cam": [1.0, 540, 960, 1.04, 540, 960]},
+    {"t0": 2.53, "clip": "s03_clip.mp4", "clip_start": 2.6, "in": {"type": "cut", "punch": false}},
+    {"t0": 3.07, "img": "s05_xray.jpg", "in": {"type": "cut", "punch": false}, "cam": [1.0, 540, 900, 1.06, 540, 900],
+     "fx": [{"type": "cutout", "rect": [380, 300, 700, 640],
+             "motion": {"type": "path", "keys": [[0.0, -260, -420, -160, 1.8], [0.55, 0, 0, 0, 1.0]]}}]},
+    {"t0": 3.97, "clip": "s07_clip.mp4", "in": {"type": "cut", "punch": false}},
+    {"t0": 4.83, "img": "s08.jpg", "in": {"type": "cut", "punch": false}, "cam": [1.0, 420, 960, 1.08, 660, 960]},
+    {"t0": 5.67, "img": "s09_face.jpg", "in": {"type": "cut", "punch": true}, "cam": [1.0, 540, 900, 1.12, 540, 860],
+     "fx": [{"type": "breath", "c": [540, 900], "r": 420, "amp": 0.015, "freq": 2.0}]},
+    {"t0": 6.33, "img": "s10_xray.jpg", "in": {"type": "cut", "punch": false}, "cam": [1.0, 540, 960, 1.06, 540, 1000],
+     "fx": [{"type": "stream", "path": [[540, 180], [540, 1150], [300, 1330], [60, 1360]], "count": 22, "speed": 520, "seed": 1},
+            {"type": "stream", "path": [[540, 180], [540, 1150], [780, 1330], [1020, 1360]], "count": 22, "speed": 520, "seed": 2}]},
+    {"t0": 9.17, "clip": "s11_clip.mp4", "in": {"type": "cut", "punch": false}},
+    {"t0": 11.03, "clip": "s11_clip.mp4", "clip_start": 3.0, "in": {"type": "cut", "punch": false}},
+    {"t0": 11.73, "img": "s13_xray.jpg", "in": {"type": "zoom", "focus": [540, 1100], "amount": 2.2}, "cam": [1.0, 540, 1100, 1.08, 540, 1150],
+     "fx": [{"type": "stream", "path": [[540, 150], [540, 1250], [540, 1600]], "count": 24, "speed": 480, "spread": 12, "t0": 0.4}]},
+    {"t0": 15.57, "img": "s13_xray.jpg", "in": {"type": "cut", "punch": false}, "cam": [1.1, 540, 1150, 1.14, 540, 1150],
+     "fx": [{"type": "highlight", "rect": [360, 760, 720, 1500], "t0": 0.05, "color": [110, 255, 120]}]},
+    {"t0": 16.27, "img": "s15.jpg", "in": {"type": "cut", "punch": false}, "cam": [1.0, 540, 1100, 1.10, 540, 1050]},
+    {"t0": 17.93, "clip": "s16_xray_clip.mp4", "in": {"type": "cut", "punch": false}, "cam": [1.0, 540, 960, 1.04, 540, 960]},
+    {"t0": 22.40, "img": "s17.jpg", "in": {"type": "cut", "punch": false}, "cam": [1.0, 540, 1100, 1.07, 540, 1150],
+     "fx": [{"type": "stream", "path": [[540, 700], [540, 1250], [200, 1330]], "count": 16, "speed": 420, "seed": 3},
+            {"type": "stream", "path": [[540, 700], [540, 1250], [880, 1330]], "count": 16, "speed": 420, "seed": 4}]},
+    {"t0": 23.93, "img": "s18_xray.jpg", "in": {"type": "cut", "punch": false}, "cam": [1.0, 540, 960, 1.06, 540, 960],
+     "fx": [{"type": "highlight", "rect": [600, 300, 760, 1500], "t0": 0.6, "pulse": 0.35}]},
+    {"t0": 26.03, "clip": "s19_clip.mp4", "in": {"type": "cut", "punch": false}, "cam": [1.0, 540, 960, 1.03, 540, 960]}
+  ],
+  "captions": [],
+  "sfx": [
+    {"t": 2.55, "name": "swoosh_light", "gain": 0.3},
+    {"t": 3.55, "name": "boom_impact", "gain": 0.3},
+    {"t": 15.57, "name": "ding_bell", "gain": 0.22},
+    {"t": 27.2, "name": "boom_low", "gain": 0.3}
+  ]
+}
