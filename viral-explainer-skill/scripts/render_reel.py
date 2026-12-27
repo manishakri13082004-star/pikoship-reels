@@ -233,7 +233,7 @@ def shot_state(si):
             base = clip_frame(sh, 0.0)
         else:
             base = load(sh['img'])
-        CACHE[si] = R.build_fx(base, sh.get('fx'), IMG)
+        CACHE[si] = R.build_fx(base, sh.get('fx'), IMG, sh.get('cam', [1.0, 540, 960, 1.08, 540, 960]), ENDS[si] - sh['t0'])
     return CACHE[si]
 
 

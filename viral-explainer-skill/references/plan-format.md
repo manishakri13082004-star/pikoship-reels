@@ -96,9 +96,47 @@ Regions: `{"ell": [cx, cy, rx, ry]}`, `{"rect": [x0, y0, x1, y1]}`, `{"poly": [[
 | `cutout` | `rect` [x0, y0, x1, y1] around the object, `bgpt` [x, y] (optional point on plain background), `motion`, `pivot` | cut an animal, prop or hand out of the image and move it; the hole behind it is filled with real texture from the same image |
 | `sprite` | `png` (RGBA file in `img/`), `origin` [x, y], `motion`, `pivot` | lay a ready cut-out PNG (made with rembg, Photoshop, etc.) on the shot and move it |
 
+| `layer` | `src` (an RGBA PNG or an object on a plain background, cut out automatically), `height`/`width`, `anchor`, `pos` or `keys`, `enter`, `exit`, `idle`, `shadow`, `parallax`, `wipe`, `motion_blur`, `flip` | one object of a 2.5D scene moved by keyframes — see "Layered scenes" below |
+| `burst` | `src`, `height` (60), `n` (30), `t0`, `dur` (0.9), `origin`, `dist` [min, max], `angles` [a0, a1], `size` [min, max], `spin`, `stagger`, `seed` | many small copies fly out from a point and settle (germs spreading, coins, seeds) |
 | `stream` | `path` [[x, y], ...], `count` (26), `speed` (420 px/s), `color` [b, g, r], `width`, `length`, `spread`, `t0`, `seed` | air, water, blood or current flowing along a path as glowing dashes (x-ray shots); works on clips too |
 | `highlight` | `rect` around the object, `bgpt`, `color` [b, g, r] (green), `width`, `glow`, `t0`, `pulse`, `fill`, `min_part` | the "look here" moment: a glowing outline around one object of a still |
 | `flipbook` | `frames` (2–6 pose images in `img/`), `fps` (10), `pos` [x, y] of the feet, `height` (px), `motion` (usually `run`), `flip`, `pingpong`, `shadow` (0.35), `dust` (true), `t0` | a character that really runs, walks, flaps or hops: its poses are switched while it moves |
+
+#### Layered scenes (`layer`, `burst`) — every object its own image
+
+Many viral explainers are not AI video at all: each object (a hand, a glass, a phone, a newspaper, a stamp, a germ)
+is a separate picture on a plain background, laid over an empty background plate and moved by keyframes — it slides,
+rotates and scales as one rigid piece, with a shadow and motion blur, and nearer layers move more when the camera
+pushes in (2.5D parallax). Build such shots with `layer`:
+
+```json
+"fx": [
+  {"type": "layer", "src": "glass.png", "height": 520, "pos": [430, 1380], "anchor": [0.5, 1.0],
+   "enter": {"type": "pop", "t0": 0.1, "dur": 0.35}, "shadow": {"dx": 12, "dy": 20, "blur": 14, "opacity": 0.35}},
+  {"type": "layer", "src": "hand_stop.png", "height": 700, "anchor": [0.85, 0.9], "parallax": 1.15,
+   "keys": [[0.6, 1400, 1300, 25, 1, 1], [1.0, 820, 1260, -4, 1, 1, "out3"], [1.6, 800, 1270, 0, 1, 1, "inout"]],
+   "idle": {"type": "sway", "deg": 1.5, "freq": 0.8}, "shadow": {"dx": 16, "dy": 22}}
+]
+```
+
+- `src`: an RGBA PNG, or a JPG of the object alone on a plain background (cut out, de-haloed, cropped). Ask the image
+  AI for each object separately (see the "single object" prompt in `image-prompts.md`) and for the background
+  without the objects.
+- `anchor`: the point of the image that `pos`/`keys` place on the frame and that rotation turns around — as
+  fractions of the image (`[0.5, 1.0]` = bottom centre, the wrist of a hand) or pixels. Default the centre.
+- `keys`: `[t, x, y, rot, scale, opacity, ease]` in shot time; `ease` (for the move into that key): `linear`,
+  `in`, `out`, `inout` (default), `back`, `in3`, `out3`. Before the first key it holds the first, after the last the
+  last. Without `keys`, use `pos`, `rot`, `scale`.
+- `enter` / `exit`: `{"type": "pop|grow|fade|stamp|drop|slide", "t0", "dur", "from": "left|right|top|bottom" or
+  [dx, dy], "dist", "rot"}` — `stamp` comes down from 1.9× size fast (add a shot `shake` at the landing), `drop`
+  falls from above, `slide` enters from a side with a turn of `rot` degrees. The layer is invisible before an enter.
+- `idle`: any motion preset (`sway`, `float`, `bounce`…) added on top, so nothing ever freezes.
+- `shadow`: `{dx, dy, blur, opacity}` — a soft drop shadow that follows the layer.
+- `parallax`: 1.0 moves with the background; 1.1–1.3 for things nearer the camera (they grow faster in a push-in).
+- `wipe`: `{"dir": "up|down|left|right", "t0", "dur", "mode": "hide|show"}` — a moving edge hides or reveals the
+  layer (a shutter rolling up, a curtain, a page turning).
+- `motion_blur` (true): fast moves blur along their direction automatically.
+- List order is depth order: later layers are drawn in front. `burst` works the same way for many small copies.
 
 #### Running and walking (`flipbook` + `run`)
 

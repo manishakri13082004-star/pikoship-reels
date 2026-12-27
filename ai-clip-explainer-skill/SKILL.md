@@ -21,6 +21,14 @@ reference (cut detection, optical flow, caption changes, audio envelope):
 Choose A for a "how does this little thing work" topic; choose B for a health or news topic that people are
 worried or confused about.
 
+The two references are built differently, and so are the two formats:
+- **A uses AI video clips** for the people and the part flying in (they bend and turn in 3-D), plus animated x-ray
+  stills.
+- **B uses layers**: every object is its own image on a plain background, moved by code keyframes over an empty
+  background plate (measured: the moving hand is one rigid piece within 0.1–0.9 px; near and far layers move at
+  different speeds). Use the engine's `layer` and `burst` effects; see `references/format-b-news.md`, "How to build
+  format B".
+
 Read these before working:
 - `references/style-guide.md` — format A measured: shot list of the reference, pacing, shot types, camera, sound,
   grade, comedy.

@@ -14,6 +14,7 @@ reference for structure and grammar only; the topic, facts, scenes and lines of 
 | New picture | about every 2.8 s counting both |
 | Captions | two lines top left (line 1 small white, line 2 big gold, cyan or red); 77 caption changes besides the cuts, a new caption beat about every 0.9 s |
 | Camera | mostly locked off: the median camera motion is almost zero and 48 % of frames are nearly still; objects animate inside the frame (a door opens, pages flip, a bat lands, a drop falls, a hand stops a glass) |
+| How it is built | **layers, not AI video**: each object is its own picture moved by keyframes. Tracking ~190 points on the moving hand and the hand-with-fruit gives one rigid move (shift + 3–5° turn, scale 1.00) with only 0.1–0.9 px error — the hand never bends. In the door shot the foreground door grows faster than the room behind it (×1.10 vs ×1.08 in 0.05 s): separate depth layers (2.5D parallax). Shutters roll up as a wipe; germs burst out as many copies; a rubber stamp slams down |
 | People | hands, backs and lying figures; no faces talking to camera |
 | Voice | one narrator, 55 % speech frames, natural pauses (55 pauses over 0.25 s, the longest 0.68 s) |
 | Music | a steady bed from about 25 s to the end, under the voice |
@@ -53,8 +54,20 @@ reference for structure and grammar only; the topic, facts, scenes and lines of 
   (Survey of India). Light up regions with `highlight` or a drawn overlay.
 - **Calm, useful ending.** Facts first, then what is being done, then what the viewer should do; no fear-mongering.
 
+## How to build format B: every object its own image
+
+1. For each shot, ask the image AI for an **empty background plate** (template M in
+   `../viral-explainer-skill/references/image-prompts.md`) and for **each moving object separately** on a plain
+   light-grey background (template L): the hand, the glass, the phone, the fruit, the stamp, one germ.
+2. In the plan, put the plate as the shot's `img` and every object as a `layer` (engine docs: "Layered scenes" in
+   `../viral-explainer-skill/references/plan-format.md`): keyframes for slides and turns (a hand turns 3–5° about
+   the wrist anchor), `enter` presets (pop, stamp, drop, slide), `shadow`, `parallax` 1.1–1.3 for near objects,
+   `wipe` for shutters and curtains, `burst` for many copies.
+3. Keep every layer alive with a small `idle` motion and give each plate a slow camera push, so `qc_motion.py` passes.
+4. Use AI video clips only where something must bend or deform (an animal walking, liquid pouring); everything rigid
+   is a layer — cheaper, sharper and fully controllable.
+
 ## Shot mix for a 2-minute video
 
-About 30–35 hard-cut shots plus 10–15 camera-move transitions; 10–14 CLIP shots (doors, hands, animals, flying
-papers, drips) and the rest STILL (maps, data, x-rays, documents) animated with `stream`, `highlight`, `badges`,
-`counter`, `cutout`, `breath` and slow camera pushes.
+About 30–35 hard-cut shots plus 10–15 camera-move transitions; most shots are layered scenes (a plate plus 1–4
+object layers), maps, data and x-ray stills; AI clips only for the few shots that need real bending motion.

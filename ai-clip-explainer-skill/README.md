@@ -19,8 +19,9 @@ hai). Phir x-ray mein dikhaya jaata hai ki wo kaise kaam karti hai, phir asli pa
 mein ek funny gag aata hai. Har 1–2 second par cut hota hai, voice bina ruke chalti hai, aur captions zaroori nahi. Doosra format (B) 2 minute
 ka news myth-buster hai: shuru mein afwaah ("phir lockdown?"), phir itihaas, map, sharir ke andar kya hota hai,
 numbers cheezon ke roop mein, salah, aur end mein wahi afwaah yaad dila kar comment ka sawaal. Isme captions zaroori
-hain.
-Jahan character hilta hai wahan Hailo jaise AI ki video clip lagti hai. Baaki x-ray shots mein code se hawa ka
+hain, aur har cheez (haath, glass, phone, stamp) alag image hoti hai jise code keyframes se chalata aur ghumata
+hai.
+Format A mein jahan character hilta hai wahan Hailo jaise AI ki video clip lagti hai. Baaki x-ray shots mein code se hawa ka
 bahaav, chamak aur udta part dikhaya jaata hai.
 
 ## What is inside

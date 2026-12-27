@@ -34,6 +34,8 @@ H) Data as objects (format B): <LOOK> Seen from the front on a plain mustard-yel
 I) Document (format B): <LOOK> A printed report page lying slightly tilted on a mustard-yellow desk, blurred grey text lines, a pink highlighter pen resting on it, top quarter empty. (Put the real source's words in the caption, not in the image.)
 J) Rumour phone (format B): <LOOK> Two hands holding a smartphone showing a chat app with several forwarded messages as blurred grey lines (no readable text), <SET> blurred behind.
 K) Home set to return to (format B): <LOOK> <an open blue wooden door / a kitchen counter with steel jars> in the same <SET>, morning light, empty, ready for an object to fly in.
+L) Single object layer (format B, one image per object): <LOOK without the set> A single <object>, isolated on a plain smooth light-grey studio background, no shadow, no floor, nothing else in the frame, whole object inside the frame, light from the upper left.
+M) Empty plate (format B): <LOOK> <SET>, empty, clear space where the objects will be placed, no hands and no loose props, same light from the upper left.
 Maps: use a real map image (public-domain base map) and add highlights in the edit; do not ask an AI tool for a map.
 
 For a STILL that the engine animates, leave room for the motion: an empty path for air streaks in an x-ray, a plain
