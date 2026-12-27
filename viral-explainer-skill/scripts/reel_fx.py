@@ -246,16 +246,148 @@ def cutout_on_plain(base, rect):
 
 
 class Sprite:
-    """full-frame RGBA sprite moved by motion(t) -> (dx, dy, deg, sx, sy, blur) about pivot"""
-    def __init__(s, rgba, motion, pivot): s.rgba, s.motion, s.pivot = rgba, motion, pivot
+    """RGBA sprite moved by motion(t) -> (dx, dy, deg, sx, sy, blur) about pivot (frame coords).
+    rgba is full-frame, or a crop whose top-left sits at origin"""
+    def __init__(s, rgba, motion, pivot, origin=(0, 0)): s.rgba, s.motion, s.pivot, s.origin = rgba, motion, pivot, origin
     def draw(s, F, t):
         dx, dy, deg, sx, sy, blur = s.motion(t); px, py = s.pivot; a = math.radians(deg); ca, sa = math.cos(a), math.sin(a)
-        M = np.array([[ca * sx, -sa * sy, 0], [sa * sx, ca * sy, 0]], np.float32)
-        M[:, 2] = (M[:, :2] @ np.array([-px, -py], np.float32)) + np.array([px + dx, py + dy], np.float32)
+        M = np.array([[ca * sx, -sa * sy, 0], [sa * sx, ca * sy, 0]], np.float32); ox, oy = s.origin
+        M[:, 2] = (M[:, :2] @ np.array([ox - px, oy - py], np.float32)) + np.array([px + dx, py + dy], np.float32)
         src = s.rgba
-        if blur > 0.5: k = int(blur) * 2 + 1; src = cv2.blur(src, (max(1, k // 3), k))
+        if blur > 0.5: k = int(blur) * 2 + 1; src = cv2.blur(src, (k, max(1, k // 3)))
         out = cv2.warpAffine(src, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
         al = out[..., 3:4].astype(np.float32) / 255; F[:] = F * (1 - al) + out[..., :3].astype(np.float32) * al
+
+
+def rowfill(img, hole):
+    """fill a hole row by row between its left and right edges, soften, and borrow fine texture from the plainest
+    neighbouring patch so the fill is not flat"""
+    out = img.astype(np.float32).copy()
+    for y in np.where(hole.any(1))[0]:
+        xs = np.where(hole[y])[0]
+        for r in np.split(xs, np.where(np.diff(xs) > 1)[0] + 1):
+            a, b = r[0], r[-1]
+            L = out[y, max(a - 3, 0):a].mean(0) if a > 0 else None
+            Rr = out[y, b + 1:min(b + 4, W)].mean(0) if b + 1 < W else None
+            L = Rr if L is None else L; Rr = L if Rr is None else Rr
+            w = np.linspace(0, 1, b - a + 1)[:, None]; out[y, a:b + 1] = L * (1 - w) + Rr * w
+    sm = cv2.GaussianBlur(out, (0, 0), sigmaX=3, sigmaY=6)
+    bf = img.astype(np.float32); hp = bf - cv2.GaussianBlur(bf, (0, 0), 5)
+    xs = np.where(hole.any(0))[0]; ys = np.where(hole.any(1))[0]; wid, hei = xs[-1] - xs[0] + 60, ys[-1] - ys[0] + 60
+    hm = hole > 0; best = None
+    for axis, sh in ((1, wid), (1, -wid), (0, hei), (0, -hei)):
+        lo = (xs[0] if axis == 1 else ys[0]) - sh; hi = (xs[-1] if axis == 1 else ys[-1]) - sh
+        if lo < 0 or hi >= (W if axis == 1 else H): continue
+        cand = np.roll(hp, sh, axis=axis); v = float(np.abs(cand[hm]).mean())
+        if best is None or v < best[0]: best = (v, cand)
+    tex = best[1] if best is not None else np.zeros_like(hp)
+    return np.where(hole[..., None] > 0, sm + tex * 0.9, out)
+
+
+def patch_fill(img, hole):
+    """fill a hole with real texture: search shifted copies of the image for the patch whose surroundings match and
+    which holds no edges (no other object), copy it in and blend with seamless cloning; rowfill if nothing fits"""
+    hole = (hole > 0).astype(np.uint8); ys, xs = np.where(hole > 0)
+    if len(ys) == 0: return img.astype(np.float32)
+    ring = (cv2.dilate(hole, np.ones((25, 25), np.uint8)) > 0) & (hole == 0); ry, rx = np.where(ring)
+    imf = img.astype(np.float32); gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    lap = cv2.GaussianBlur(np.abs(cv2.Laplacian(gray, cv2.CV_32F)), (0, 0), 3)
+    e_ring = float(lap[ry, rx].mean()); e_hi_ring = float(np.percentile(lap[ry, rx], 60)); best = None
+    sub = slice(None, None, max(1, len(ys) // 4000)); hy, hx = ys[sub], xs[sub]; sr = slice(None, None, max(1, len(ry) // 3000))
+    for dy in range(-720, 721, 60):
+        for dx in range(-720, 721, 60):
+            if dx == 0 and dy == 0: continue
+            if xs.min() + dx < 0 or xs.max() + dx >= W or ys.min() + dy < 0 or ys.max() + dy >= H: continue
+            if ry.min() + dy < 0 or ry.max() + dy >= H or rx.min() + dx < 0 or rx.max() + dx >= W: continue
+            if hole[hy + dy, hx + dx].any(): continue                       # source must not overlap the hole
+            ls = lap[hy + dy, hx + dx]; e_src = float(ls.mean()); e_hi = float(np.percentile(ls, 97))
+            ring_d = float(np.abs(imf[ry[sr] + dy, rx[sr] + dx] - imf[ry[sr], rx[sr]]).mean())
+            v = (ring_d + 3.0 * max(0.0, e_src - 1.1 * e_ring) + 2.0 * max(0.0, e_hi - 2.5 * e_hi_ring)
+                 + 0.25 * e_src + 0.004 * (abs(dx) + abs(dy)))
+            if best is None or v < best[0]: best = (v, dx, dy)
+    if best is None: return rowfill(img, hole)
+    _, dx, dy = best; src = img.copy(); big = cv2.dilate(hole, np.ones((9, 9), np.uint8)); by, bx = np.where(big > 0)
+    ok = (by + dy >= 0) & (by + dy < H) & (bx + dx >= 0) & (bx + dx < W); src[by[ok], bx[ok]] = img[by[ok] + dy, bx[ok] + dx]
+    try:
+        c = (int((xs.min() + xs.max()) / 2), int((ys.min() + ys.max()) / 2))
+        return cv2.seamlessClone(src, img, hole * 255, c, cv2.NORMAL_CLONE).astype(np.float32)
+    except cv2.error:
+        return rowfill(img, hole)
+
+
+def grabcut_sprite(base, rect, plate=None, bgpt=None, iters=5):
+    """cut an object (animal, prop, hand) out of a natural background. rect = box around it; bgpt = a point on plain
+    background if the box edges are busy. Returns (full-frame RGBA sprite, plate with the hole filled).
+    Pass the current plate to cut several objects from one image."""
+    x0, y0, x1, y1 = rect; plate = base if plate is None else plate
+    lab = cv2.cvtColor(base, cv2.COLOR_BGR2LAB).astype(np.float32); pad = 30
+    ring = np.ones(base.shape[:2], bool); ring[max(0, y0 - pad):y1 + pad, max(0, x0 - pad):x1 + pad] = False
+    near = np.zeros(base.shape[:2], bool); near[max(0, y0 - 90):y1 + 90, max(0, x0 - 90):x1 + 90] = True
+    bgc = (np.median(lab[ring & near], 0) if bgpt is None else
+           np.median(lab[bgpt[1] - 25:bgpt[1] + 25, bgpt[0] - 25:bgpt[0] + 25].reshape(-1, 3), 0))
+    d = np.sqrt(((lab[..., 1] - bgc[1]) * 2.2) ** 2 + ((lab[..., 2] - bgc[2]) * 0.7) ** 2 + ((lab[..., 0] - bgc[0]) * 0.12) ** 2)
+    inside = np.zeros(base.shape[:2], bool); inside[y0:y1, x0:x1] = True
+    d8 = np.clip(d * 4, 0, 255).astype(np.uint8)
+    otsu, _ = cv2.threshold(d8[y0:y1, x0:x1], 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU); otsu /= 4
+    m = np.full(base.shape[:2], cv2.GC_BGD, np.uint8); m[inside] = cv2.GC_PR_BGD
+    m[inside & (d > otsu * 0.85)] = cv2.GC_PR_FGD
+    m[cv2.erode(((d > otsu * 1.5) & inside).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0] = cv2.GC_FGD
+    cv2.grabCut(base, m, None, np.zeros((1, 65)), np.zeros((1, 65)), iters, cv2.GC_INIT_WITH_MASK)
+    fg = np.isin(m, (cv2.GC_FGD, cv2.GC_PR_FGD)).astype(np.uint8)
+    fg = cv2.morphologyEx(cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    k, cc, st, _ = cv2.connectedComponentsWithStats(fg)
+    if k > 1: fg = (cc == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA])).astype(np.uint8)
+    ff = np.pad(fg.copy(), 1); cv2.floodFill(ff, None, (0, 0), 2); fg[ff[1:-1, 1:-1] == 0] = 1
+    a = np.clip(cv2.distanceTransform(fg, cv2.DIST_L2, 5) / 3.0, 0, 1)
+    hole = cv2.dilate(fg, np.ones((25, 25), np.uint8)); inp = patch_fill(plate, hole)
+    soft = cv2.GaussianBlur(hole.astype(np.float32), (0, 0), 6)[..., None]
+    newplate = (inp * soft + plate.astype(np.float32) * (1 - soft)).astype(np.uint8)
+    return np.dstack([base, (a * 255).astype(np.uint8)]), newplate
+
+
+def motion(spec):
+    """JSON motion -> function t -> (dx, dy, deg, sx, sy, blur)
+    climb {dx, dy, dur, wig, wf} | bounce {hop, freq, rot} | sway {deg, freq} | float {amp, freq} |
+    slide_in {from:[dx,dy], dur, wobble} | drop {dur, from_y} | path {keys:[[t, dx, dy, deg, scale], ...]}"""
+    k = spec.get('type', 'sway')
+    if k == 'climb':
+        dx, dy, d, wig, wf = spec.get('dx', 0), spec.get('dy', -60), spec.get('dur', 3.0), spec.get('wig', 3.0), spec.get('wf', 3.0)
+        return lambda t: (dx * ease_sine_out(t / d), dy * ease_sine_out(t / d), wig * math.sin(2 * math.pi * wf * t), 1, 1, 0)
+    if k == 'bounce':
+        hop, f, rot = spec.get('hop', 90), spec.get('freq', 1.4), spec.get('rot', 12)
+        return lambda t: (8 * math.sin(math.pi * f * t), -abs(math.sin(math.pi * f * t)) * hop, rot * math.sin(2 * math.pi * f * t), 1, 1, 0)
+    if k == 'sway':
+        deg, f = spec.get('deg', 6), spec.get('freq', 0.8)
+        return lambda t: (0, 0, deg * math.sin(2 * math.pi * f * t), 1, 1, 0)
+    if k == 'float':
+        amp, f = spec.get('amp', 20), spec.get('freq', 0.5)
+        return lambda t: (0.3 * amp * math.sin(2 * math.pi * f * 0.5 * t), amp * math.sin(2 * math.pi * f * t), 2 * math.sin(2 * math.pi * f * t), 1, 1, 0)
+    if k == 'slide_in':
+        fx, fy = spec.get('from', (-900, 0)); d = spec.get('dur', 0.42); wob = spec.get('wobble', 2.5)
+        def m(t):
+            p = ease_p3out(t / d)
+            return fx * (1 - p), fy * (1 - p), (0 if t < d else wob * math.sin(2 * math.pi * 2.6 * (t - d))), 1, 1, (14 * (1 - p) if t < d else 0)
+        return m
+    if k == 'drop':
+        d = spec.get('dur', 0.36); fy = spec.get('from_y', -1500); t0 = spec.get('t0', 0.08)
+        def m(t):
+            tt = t - t0
+            if tt < 0: return 0, fy, 0, 1, 1, 0
+            if tt < d: return 0, fy * (1 - ease_p3in(tt / d)), 0, 1, 1, 10 * (tt / d)
+            q = back_out((tt - d) / 0.32, 3); return 0, 0, 0, 1.05 - 0.05 * q, 0.9 + 0.1 * q, 0
+        return m
+    if k == 'path':
+        keys = sorted(spec['keys'])
+        def m(t):
+            if t <= keys[0][0]: k0 = keys[0]; return k0[1], k0[2], k0[3] if len(k0) > 3 else 0, *(2 * [k0[4] if len(k0) > 4 else 1]), 0
+            for a, b in zip(keys, keys[1:]):
+                if t <= b[0]:
+                    p = ease_sine_out((t - a[0]) / (b[0] - a[0])) if b[0] > a[0] else 1
+                    v = [a[i] + (b[i] - a[i]) * p if i < len(a) and i < len(b) else (1 if i == 4 else 0) for i in range(1, 5)]
+                    return v[0], v[1], v[2], v[3] or 1, v[3] or 1, 0
+            kl = keys[-1]; return kl[1], kl[2], kl[3] if len(kl) > 3 else 0, *(2 * [kl[4] if len(kl) > 4 else 1]), 0
+        return m
+    raise ValueError(f'unknown motion {k}')
 
 
 def drop_motion(fy=-1750, d=0.34, t0=0.04):
@@ -275,7 +407,7 @@ def _color(c, default):
     return tuple(c)
 
 
-def build_fx(base, specs):
+def build_fx(base, specs, img_dir=None):
     """returns (plate, warps, posts, sprites, posts2, landing_time) for one shot from its "fx" list"""
     plate, warps, posts, sprites, posts2, land = base, [], [], [], [], None
     for f in specs or []:
@@ -296,6 +428,16 @@ def build_fx(base, specs):
         elif k == 'fade_bright': posts.append(Fade(base, f.get('thresh', 70), f.get('k', 0.6), f.get('dur', 3), f.get('t0', 0.3)))
         elif k == 'ghost': posts.append(Ghost(f.get('shift', 26), f.get('freq', 0.32), f.get('alpha', 0.36), f.get('blur', 3.5)))
         elif k == 'gain': posts.append(Gain(f.get('g', 1.2)))
+        elif k == 'cutout':
+            x0, y0, x1, y1 = f['rect']
+            rgba, plate = grabcut_sprite(base, f['rect'], plate, f.get('bgpt'))
+            sprites.append(Sprite(rgba, motion(f.get('motion', {'type': 'sway'})), f.get('pivot', ((x0 + x1) / 2, (y0 + y1) / 2))))
+        elif k == 'sprite':
+            im = cv2.imread(str(Path(img_dir) / f['png']), cv2.IMREAD_UNCHANGED)
+            if im is None or im.shape[2] != 4: raise SystemExit(f"sprite needs an RGBA PNG: {f['png']}")
+            ox, oy = f.get('origin', (0, 0)); h, w = im.shape[:2]
+            if 'plate' in f: plate = cv2.imread(str(Path(img_dir) / f['plate']))
+            sprites.append(Sprite(im, motion(f.get('motion', {'type': 'sway'})), f.get('pivot', (ox + w / 2, oy + h / 2)), (ox, oy)))
         elif k == 'drop_in':
             rgba, plate = cutout_on_plain(base, f['rect']); d = f.get('dur', 0.34)
             sprites.append(Sprite(rgba, drop_motion(d=d), f.get('pivot', (540, 1100)))); land = 0.04 + d

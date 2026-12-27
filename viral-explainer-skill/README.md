@@ -11,7 +11,9 @@ of a viral 81-second Short.
 
 Ye skill kisi bhi AI ko sikhati hai ki viral explainer Short kaise banta hai: script ka dhaancha, 25 images ke
 prompt, aur editing. Editing mein hard cuts, cheez ke andar zoom karke jaana, haath se wipe, flash, dissolve, counter
-aur numbered icons, aur upar-baayein do line ke captions hote hain. Captions ka rang matlab batata hai: peela aam
+aur numbered icons, aur upar-baayein do line ke captions hote hain. **Cutout animation** bhi hai: image mein se chhipkali, poonchh,
+billi ya koi cheez kaat kar alag se chalti, uchhalti, jhoolti ya upar se girti hai, aur peeche ki khali jagah
+usi image ki deewar ki bunawat se bhar jaati hai. Captions ka rang matlab batata hai: peela aam
 baat, laal khatra, cyan science. `scripts/` ke code se still images mein movement aata hai aur poora video render
 hota hai.
 
@@ -32,6 +34,7 @@ hota hai.
 | `scripts/mix_audio.py` | Voice + ducked music (a licensed track or a code-made pad) + sound effects, -14 LUFS, optional speed-up |
 | `scripts/qc_motion.py` | Checks that the picture never stands still |
 | `examples/plan.example.json` | A 14-second plan that uses every transition and overlay |
+| `examples/cutout-demo.plan.json` | A 26-second music-only demo of cut-out animation (climb, bounce, sway, slide-in, drop); its images are not included, use your own |
 | `assets/` | Bundled font (Oswald, OFL) and code-made sound effects |
 
 ## Quick start
@@ -48,6 +51,8 @@ python scripts/render_reel.py project/plan.json
 python scripts/mix_audio.py --dir project --music auto --mood curious --out final.mp4
 python scripts/qc_motion.py project/final.mp4
 ```
+
+Music-only demo (no voice): `python scripts/mix_audio.py --dir project --voice none --music auto --out final.mp4`.
 
 The example plan reads `t01.jpg`, `t03.jpg`, `t09.jpg`, `t11.jpg`, `t15.jpg`, `t20.jpg` and `t24.jpg` from an `img/` folder next to it; images are not included, so use your own.
 

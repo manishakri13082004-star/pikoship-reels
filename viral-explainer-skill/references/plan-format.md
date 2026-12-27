@@ -71,6 +71,40 @@ Regions: `{"ell": [cx, cy, rx, ry]}`, `{"rect": [x0, y0, x1, y1]}`, `{"poly": [[
 | `gain` | `g` | brighten a dark image |
 | `drop_in` | `rect` around the object, `pivot`, `dur`, `fire_after` | an object on a plain background falls into frame and lands (add a `shake` at about 0.38 s) |
 
+| `cutout` | `rect` [x0, y0, x1, y1] around the object, `bgpt` [x, y] (optional point on plain background), `motion`, `pivot` | cut an animal, prop or hand out of the image and move it; the hole behind it is filled with real texture from the same image |
+| `sprite` | `png` (RGBA file in `img/`), `origin` [x, y], `motion`, `pivot` | lay a ready cut-out PNG (made with rembg, Photoshop, etc.) on the shot and move it |
+
+#### Cut-out animation (`cutout`, `sprite`)
+
+Put several `cutout` entries in one shot to move several objects (a gecko climbing while its tail bounces); each one
+is cut from the original image and its hole is filled on a shared plate. Keep `rect` tight around the object; if the
+box edges touch other things (a clock, a wall edge), give `bgpt` on plain background so the cutter knows what
+"background" looks like. Small moves (20–80 px) look real, because the filled hole stays mostly hidden behind the
+object; big moves (`slide_in`, `drop`) work best on a plain background or with a separate empty plate image
+(`"plate": "plate06.jpg"` in a `sprite` entry). `pivot` is the point the object rotates around (a cat's feet for a
+sway, a lizard's hips for a tail flick); omitted = the box centre.
+
+`motion` presets (times local to the shot, all keys optional):
+
+| type | keys | movement |
+| --- | --- | --- |
+| `climb` | `dx` (0), `dy` (-60), `dur` (3), `wig` (3 deg), `wf` (3 Hz) | crawls in one direction and slows down, wiggling — a lizard, an ant, a hand sliding |
+| `bounce` | `hop` (90 px), `freq` (1.4), `rot` (12 deg) | hops up and lands again and again — a cut tail, a ball, a jumping bean |
+| `sway` | `deg` (6), `freq` (0.8) | rocks around `pivot` — an animal breathing, a plant, a hanging lamp |
+| `float` | `amp` (20 px), `freq` (0.5) | drifts up and down — a feather, a bubble, a ghostly object |
+| `slide_in` | `from` [dx, dy], `dur` (0.6), `wobble` | enters from off-screen with a small overshoot and settles |
+| `drop` | `from_y` (-700), `dur` (0.45), `t0` | falls in and lands with a squash (add a `shake` on landing) |
+| `path` | `keys` [[t, dx, dy, deg, scale], ...] | any hand-made path, eased between keyframes |
+
+Example — gecko climbs and its tail bounces in one shot:
+
+```json
+"fx": [
+  {"type": "cutout", "rect": [370, 490, 790, 990], "motion": {"type": "climb", "dy": -70, "dur": 3.2}},
+  {"type": "cutout", "rect": [260, 1220, 780, 1580], "motion": {"type": "bounce", "hop": 40, "freq": 1.6}}
+]
+```
+
 ### `overlays` (numbers as objects, times local to the shot)
 
 | type | keys |
@@ -89,3 +123,6 @@ start of the spoken word.
 
 `{"t": seconds, "name": "boom_low|boom_impact|whoosh_soft|swoosh_light|ding_bell|riser_clean" or a file path,
 "gain": 0.2–0.35, "max_len": 1.5, "fade_out": 0.4}` — read by `mix_audio.py`.
+
+`mix_audio.py --voice none` makes a music-only mix (for demos and silent reels): louder music, no ducking, softer
+sound effects. The final mix is normalised to −14 LUFS with a peak limiter.

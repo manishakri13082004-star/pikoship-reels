@@ -50,7 +50,8 @@ an agent that can run code (Claude Code, Claude with code execution, a terminal)
    lock from `references/image-prompts.md`. The user generates them (Gemini, etc.) and sends them back; save as
    `project/img/t01.jpg …` in shot order. Check each image against its prompt before using it.
 6. **Plan JSON.** Write `project/plan.json` (`references/plan-format.md`): shot times, image, camera move, effects
-   that make that still move, transition in, overlays (counter, badges, tag), captions (1–4 words per line, line 2
+   that make that still move (for the main character of a shot, prefer a `cutout` with a motion preset so the
+   character itself moves, not only the camera), transition in, overlays (counter, badges, tag), captions (1–4 words per line, line 2
    coloured by meaning) and `sfx` beats.
 7. **Check stills, then render.**
    ```
@@ -84,7 +85,9 @@ an agent that can run code (Claude Code, Claude with code execution, a terminal)
 ## Limits of code animation
 
 The renderer animates *stills*: camera moves, smoke and steam, flicker, breathing, sway, flowing cells, pouring,
-cut-out drops, counters and transitions. It cannot make a bird flap across the sky or a bottle melt into soil. For
+**cut-out animation** (an animal or prop is cut out of the image and climbs, bounces, sways, slides in or drops,
+with the hole behind it filled from the same image — fx `cutout` / `sprite`), counters and transitions.
+`examples/cutout-demo.plan.json` shows every cut-out move in one 26-second demo. It cannot make a bird flap across the sky or a bottle melt into soil. For
 those shots either (a) use an image-to-video model if the user has one and drop the clip in as a pre-rendered image
 sequence, or (b) rewrite the shot so the motion is something the effects can do (a dissolve for a transformation, a
 zoom-through for "going inside"). Tell the user which shots were simplified.

@@ -1,0 +1,45 @@
+{
+  "duration": 26.4, "images_dir": "img", "out": "out/silent.mp4", "grade": "warm",
+  "shots": [
+    {"t0": 0.0, "img": "t01.jpg", "cam": [1.0, 540, 1000, 1.10, 520, 1050],
+     "fx": [{"type": "cutout", "rect": [370, 490, 790, 990], "motion": {"type": "climb", "dx": 14, "dy": -70, "dur": 3.2, "wig": 4, "wf": 3.2}},
+            {"type": "cutout", "rect": [260, 1220, 780, 1580], "motion": {"type": "bounce", "hop": 40, "freq": 2.0, "rot": 10}}]},
+    {"t0": 3.4, "img": "t13.jpg", "cam": [1.0, 540, 1230, 1.08, 540, 1200], "in": {"type": "whip", "dir": "right"},
+     "fx": [{"type": "cutout", "rect": [320, 1070, 730, 1380], "motion": {"type": "bounce", "hop": 95, "freq": 1.5, "rot": 14}}]},
+    {"t0": 6.4, "img": "t04.jpg", "cam": [1.0, 600, 1250, 1.10, 620, 1300],
+     "fx": [{"type": "cutout", "rect": [20, 1000, 700, 1690], "pivot": [360, 1650], "motion": {"type": "sway", "deg": 3, "freq": 0.7}},
+            {"type": "cutout", "rect": [830, 620, 1060, 1090], "motion": {"type": "climb", "dx": 6, "dy": -60, "dur": 3.0, "wig": 3, "wf": 3.0}}]},
+    {"t0": 9.6, "img": "t17.jpg", "cam": [1.0, 480, 1000, 1.10, 540, 900], "in": {"type": "wipe", "dir": "left"},
+     "fx": [{"type": "cutout", "rect": [260, 670, 730, 1300], "bgpt": [180, 950], "motion": {"type": "climb", "dx": 30, "dy": -110, "dur": 2.7, "wig": 4, "wf": 3.4}},
+            {"type": "glow", "thresh": 200, "amp": 0.35, "band": {"origin": [700, 600], "dir": [1, 0.3], "wl": 500}, "freq": 0.6}]},
+    {"t0": 12.4, "img": "plate06.jpg", "cam": [1.0, 540, 1000, 1.06, 560, 1000], "in": {"type": "flash"},
+     "fx": [{"type": "sprite", "png": "cut06.png", "origin": [184, 383], "motion": {"type": "slide_in", "from": [-900, 760], "dur": 0.42}}]},
+    {"t0": 15.2, "img": "t08.jpg", "cam": [1.0, 540, 1000, 1.08, 540, 980], "in": {"type": "whip", "dir": "down"}, "shake": [12, 0.28, 0.40],
+     "fx": [{"type": "drop_in", "rect": [130, 460, 940, 1470], "pivot": [540, 1300]}]},
+    {"t0": 18.0, "img": "t05.jpg", "cam": [1.0, 600, 1000, 1.10, 450, 1150],
+     "fx": [{"type": "breath", "c": [620, 700], "r": 420, "amp": 0.012, "freq": 1.6}]},
+    {"t0": 20.6, "img": "t10.jpg", "cam": [1.0, 540, 1000, 1.10, 560, 960], "in": {"type": "zoom", "focus": [330, 1200], "amount": 2.8},
+     "fx": [{"type": "flow", "amp": 6, "cell": 260, "freq": 0.25}, {"type": "glow", "thresh": 170, "amp": 0.25, "freq": 0.7}]},
+    {"t0": 23.4, "img": "t06.jpg", "cam": [1.0, 540, 1000, 1.06, 540, 1020], "in": {"type": "dissolve"},
+     "fx": [{"type": "cutout", "rect": [180, 380, 900, 1700], "motion": {"type": "bounce", "hop": 50, "freq": 1.2, "rot": 6}}],
+     "overlays": [{"type": "badges", "n": 8, "t0": 0.2, "step": 0.15, "c": [540, 1150], "r": 430, "a0": 200, "a1": 340, "size": 70}]}
+  ],
+  "captions": [
+    {"t": 0.0, "l1": "CUTOUT ANIMATION", "l2": "CHHIPKALI CHALI", "color": "gold"},
+    {"t": 1.8, "l1": "AUR POONCHH", "l2": "PHADAK RAHI HAI", "color": "red"},
+    {"t": 3.4, "l1": "CUTOUT +", "l2": "BOUNCE", "color": "cyan"},
+    {"t": 6.4, "l1": "EK FRAME MEIN", "l2": "DO CUTOUT", "color": "gold"},
+    {"t": 9.6, "l1": "HAATH JAISA", "l2": "WIPE + CLIMB", "color": "cyan"},
+    {"t": 12.4, "l1": "PNG CUTOUT", "l2": "SLIDE IN", "color": "gold"},
+    {"t": 15.2, "l1": "UPAR SE", "l2": "DROP!", "color": "red"},
+    {"t": 18.0, "l1": "AB CAMERA", "l2": "ANDAR JAYEGA", "color": "gold"},
+    {"t": 20.6, "l1": "", "l2": "ZOOM-THROUGH", "color": "cyan"},
+    {"t": 23.4, "l1": "NUMBERS BHI", "l2": "CHEEZ BAN JAATE", "color": "green"},
+    {"t": 25.0, "l1": "COMMENT MEIN", "l2": "BATAO KAISA LAGA?", "color": "gold"}
+  ],
+  "sfx": [
+    {"t": 3.3, "name": "whoosh_soft", "gain": 0.3}, {"t": 9.5, "name": "swoosh_light", "gain": 0.3},
+    {"t": 12.35, "name": "whoosh_soft", "gain": 0.25}, {"t": 15.62, "name": "boom_impact", "gain": 0.35},
+    {"t": 20.4, "name": "whoosh_soft", "gain": 0.3}, {"t": 25.0, "name": "ding_bell", "gain": 0.25}
+  ]
+}

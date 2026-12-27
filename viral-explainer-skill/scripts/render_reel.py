@@ -163,7 +163,7 @@ CACHE = {}
 def shot_state(si):
     if si not in CACHE:
         if len(CACHE) > 3: CACHE.pop(next(iter(CACHE)))
-        base = load(SHOTS[si]['img']); CACHE[si] = R.build_fx(base, SHOTS[si].get('fx'))
+        base = load(SHOTS[si]['img']); CACHE[si] = R.build_fx(base, SHOTS[si].get('fx'), IMG)
     return CACHE[si]
 
 
